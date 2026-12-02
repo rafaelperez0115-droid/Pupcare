@@ -177,12 +177,12 @@ const Home = {
     const edad  = pet.birthDate ? calcAge(pet.birthDate) : '';
     const raza  = pet.breed ? sanitize(pet.breed) : '';
     const nace  = pet.birthDate ? formatDate(pet.birthDate) : '';
-    const peso  = pet.currentWeight ? `${pet.currentWeight} ${pet.weightUnit || 'kg'}` : '';
+    const peso  = pet.currentWeight ? `${sanitize(String(pet.currentWeight))} ${sanitize(String(pet.weightUnit || 'kg'))}` : '';
     return `
       <div class="dash-hero ui-card ui-card--hero stagger-item" id="dashHero">
         <div class="dash-hero-photo${tienFoto ? '' : ' is-empty'}" ${tienFoto ? 'onclick="Profile.viewPhoto()" role="button" aria-label="Ver foto"' : ''}>
           ${tienFoto
-            ? `<img src="${pet.photoUrl}" alt="${sanitize(pet.name)}">`
+            ? `<img src="${Safe.url(pet.photoUrl)}" alt="${Safe.attr(pet.name)}">`
             : `<div class="dash-hero-paw">${Icon.get('paw', 72)}</div>`}
         </div>
         <div class="dash-hero-body">
@@ -381,7 +381,7 @@ const Home = {
 
   // Contenido interno de la tarjeta a partir de datos guardados
   weatherCardHTML(temp, code, isNight) {
-    const petName = Profile.data?.name || 'tu mascota';
+    const petName = sanitize(Profile.data?.name || 'tu mascota');
     const wInfo = this.WMO[code] || this.WMO[0];
 
     let tip = '';
@@ -666,7 +666,7 @@ const Home = {
         row.innerHTML = `
           <div class="ui-card today-card">
             ${celda('today-food', 'bowl', 'Comida diaria',
-                feedPlan ? (feedPlan.amount * (feedPlan.mealsPerDay || 2)) + (feedPlan.unit || 'g') : '—',
+                feedPlan ? (feedPlan.amount * (feedPlan.mealsPerDay || 2)) + sanitize(String(feedPlan.unit || 'g')) : '—',
                 feedPlan ? sanitize(feedPlan.foodType || '') : 'Sin plan',
                 "navigate('comida')", 'Ver plan de alimentación')}
             ${celda('', 'route', 'Última actividad',
@@ -740,7 +740,7 @@ const Home = {
             <div class="evo-empty-title">${recs.length ? 'Falta un registro más' : 'Aún no hay pesos registrados'}</div>
             <p>Con dos o más pesos verás aquí cómo crece ${sanitize(Profile.data?.name || 'tu mascota')}.</p>
             ${(!recs.length && parseFloat(Profile.data?.currentWeight))
-              ? `<button class="btn-primary btn-sm" onclick="Home.syncWeight()">Añadir ${Profile.data.currentWeight} ${Profile.data.weightUnit || 'kg'} al historial</button>`
+              ? `<button class="btn-primary btn-sm" onclick="Home.syncWeight()">Añadir ${sanitize(String(Profile.data.currentWeight))} ${sanitize(String(Profile.data.weightUnit || 'kg'))} al historial</button>`
               : `<button class="btn-primary btn-sm" onclick="Home.quick('weight')">Registrar peso</button>`}
           </div>`;
         return;
@@ -760,7 +760,7 @@ const Home = {
       body.innerHTML = `<div class="evo-chart" onclick="Profile.showWeightChart()">${Profile.buildSVGChart(recs, 124, true)}</div>` +
         (desfase ? `
           <div class="evo-sync">
-            <span>El peso del perfil (<b>${actual} ${Profile.data.weightUnit || 'kg'}</b>) no coincide con el último registro (<b>${ultimo} ${ultimoUnit}</b>).</span>
+            <span>El peso del perfil (<b>${sanitize(String(actual))} ${sanitize(String(Profile.data.weightUnit || 'kg'))}</b>) no coincide con el último registro (<b>${sanitize(String(ultimo))} ${sanitize(String(ultimoUnit))}</b>).</span>
             <button class="evo-sync-btn" onclick="Home.syncWeight()">Añadir ${actual} al historial</button>
           </div>` : '');
     } catch(e) {
@@ -906,7 +906,7 @@ const Home = {
         message='Registra vacunas y desparasitación';
       } else {
         overall='Saludable'; statusIcon='shield'; color='var(--secondary)';
-        message=`${Profile.data?.name || 'Tu mascota'} está al día`;
+        message=`${sanitize(Profile.data?.name || 'Tu mascota')} está al día`;
       }
 
       // Calcular puntaje de salud (0-100)
@@ -1232,7 +1232,7 @@ const Home = {
             </div>
           </div>
 
-          ${totalEvents === 0 ? `<p style="text-align:center;color:var(--text2);font-size:0.85rem;margin-top:16px;">No hay registros para ${currentYear}. ¡Empieza a registrar la vida de ${Profile.data?.name||'tu mascota'}!</p>` : ''}
+          ${totalEvents === 0 ? `<p style="text-align:center;color:var(--text2);font-size:0.85rem;margin-top:16px;">No hay registros para ${currentYear}. ¡Empieza a registrar la vida de ${sanitize(Profile.data?.name||'tu mascota')}!</p>` : ''}
         </div>
       `;
 
@@ -1259,9 +1259,9 @@ const Home = {
         const urg=diff<0?'urgent':diff<=3?'soon':'ok';
         const txt=diff<0?Math.abs(diff)+'d atrás':diff===0?'Hoy':diff+'d';
         const col=urg==='urgent'?'var(--danger)':urg==='soon'?'var(--warning)':'var(--secondary)';
-        const prio=d.priority||'media';
+        const prio=['baja','media','alta'].includes(d.priority)?d.priority:'media';
         const prioLabel={baja:'Baja',media:'Media',alta:'Alta'}[prio];
-        return `<div class="task-card stagger-item"><div class="task-card-top"><div class="task-icon">${Icon.get(ICONS[d.type]||'clipboard',18)}</div><div class="task-info"><div class="task-name">${sanitize(d.type)} <span class="task-priority ${prio}">${prioLabel}</span></div><div class="task-date">${formatDate(d.dueDate)}</div></div><div class="task-actions"><span class="task-badge ${urg}">${txt}</span><button class="task-btn check" onclick="Home.completeTask('${doc.id}')" aria-label="Completar tarea" title="Completar">${Icon.get('check',17)}</button><button class="task-btn del" onclick="Home.deleteTask('${doc.id}')" aria-label="Eliminar tarea" title="Eliminar">${Icon.get('trash',17)}</button></div></div><div class="task-progress"><div class="task-progress-fill" style="width:${pct}%;background:${col};"></div></div></div>`;
+        return `<div class="task-card stagger-item"><div class="task-card-top"><div class="task-icon">${Icon.get(ICONS[d.type]||'clipboard',18)}</div><div class="task-info"><div class="task-name">${sanitize(d.type)} <span class="task-priority ${prio}">${prioLabel}</span></div><div class="task-date">${formatDate(d.dueDate)}</div></div><div class="task-actions"><span class="task-badge ${urg}">${txt}</span><button class="task-btn check" onclick="Home.completeTask('${Safe.id(doc.id)}')" aria-label="Completar tarea" title="Completar">${Icon.get('check',17)}</button><button class="task-btn del" onclick="Home.deleteTask('${Safe.id(doc.id)}')" aria-label="Eliminar tarea" title="Eliminar">${Icon.get('trash',17)}</button></div></div><div class="task-progress"><div class="task-progress-fill" style="width:${pct}%;background:${col};"></div></div></div>`;
       }).join('');
     } catch(e) { if(c) c.innerHTML='<p style="color:var(--text2);font-size:0.85rem;">Sin tareas</p>'; }
   },
@@ -1275,7 +1275,7 @@ const Home = {
       const snap=await subRef('activities').orderBy('createdAt','desc').limit(5).get();
       const ICONS={'Paseo':'route','Entrenamiento':'star','Juego':'bone','Natación':'droplet','Otro':'sparkles'};
       if(snap.empty){c.innerHTML='<p style="color:var(--text2);font-size:0.85rem;padding:4px 0;">Sin actividades registradas</p>';return;}
-      c.innerHTML=snap.docs.map(doc=>{const d=doc.data();const det=[d.duration,d.distance].filter(Boolean).join(' · ');return`<div class="swipe-card stagger-item" data-swipe-delete><div class="swipe-bg"><button onclick="Home.deleteActivity('${doc.id}')" aria-label="Eliminar actividad">${Icon.get('trash',17)}</button></div><div class="activity-card swipe-inner"><div class="activity-icon">${Icon.get(ICONS[d.type]||'sparkles', 20)}</div><div class="activity-info"><div class="activity-title">${sanitize(d.type)}</div><div class="activity-sub">${formatDateRelative(d.date)}${det?' · '+sanitize(det):''}</div></div><button class="btn-edit" onclick="Home.editActivity('${doc.id}')" aria-label="Editar actividad" title="Editar">${Icon.get('edit',17)}</button><button class="activity-del" onclick="Home.deleteActivity('${doc.id}')" aria-label="Eliminar actividad" title="Eliminar">${Icon.get('trash',17)}</button></div></div>`;}).join('');
+      c.innerHTML=snap.docs.map(doc=>{const d=doc.data();const det=[d.duration,d.distance].filter(Boolean).join(' · ');return`<div class="swipe-card stagger-item" data-swipe-delete><div class="swipe-bg"><button onclick="Home.deleteActivity('${Safe.id(doc.id)}')" aria-label="Eliminar actividad">${Icon.get('trash',17)}</button></div><div class="activity-card swipe-inner"><div class="activity-icon">${Icon.get(ICONS[d.type]||'sparkles', 20)}</div><div class="activity-info"><div class="activity-title">${sanitize(d.type)}</div><div class="activity-sub">${formatDateRelative(d.date)}${det?' · '+sanitize(det):''}</div></div><button class="btn-edit" onclick="Home.editActivity('${Safe.id(doc.id)}')" aria-label="Editar actividad" title="Editar">${Icon.get('edit',17)}</button><button class="activity-del" onclick="Home.deleteActivity('${Safe.id(doc.id)}')" aria-label="Eliminar actividad" title="Eliminar">${Icon.get('trash',17)}</button></div></div>`;}).join('');
       if (typeof setupSwipeToDelete === 'function') setupSwipeToDelete(c);
     } catch(e){if(c) c.innerHTML='<p style="color:var(--text2);font-size:0.85rem;">Sin actividades</p>';}
   },
@@ -1340,9 +1340,9 @@ const Home = {
   openActivityForm(editId=null, editData=null, presetType=null){
     this._editActId = editId;
     const d = editData || {};
-    const vv = (x) => x != null ? String(x).replace(/"/g,'&quot;') : '';
+    const vv = (x) => Safe.attr(x);
     const types = ['Paseo','Entrenamiento','Juego','Natación','Otro'];
-    openModal(editId?'Editar Actividad':'Registrar Actividad',`<div class="field"><label>Tipo</label><select id="aType">${types.map(t=>`<option ${(d.type||presetType)&&t.includes(d.type||presetType)?'selected':''}>${t}</option>`).join('')}</select></div><div class="field-row"><div class="field"><label>Fecha</label><input type="date" id="aDate" value="${d.date||today()}"></div><div class="field"><label>Duración</label><input type="text" id="aDur" placeholder="30 min" value="${vv(d.duration)}"></div></div><div class="field"><label>Distancia (opcional)</label><input type="text" id="aDist" placeholder="2 km" value="${vv(d.distance)}"></div><div class="field"><label>Notas</label><textarea id="aNote" placeholder="Observaciones...">${vv(d.note)}</textarea></div><button class="btn-primary btn-full" onclick="Home.saveActivity()" style="margin-bottom:16px;">${Icon.get('check',17)} ${editId?'Actualizar':'Registrar'}</button>`);
+    openModal(editId?'Editar Actividad':'Registrar Actividad',`<div class="field"><label>Tipo</label><select id="aType">${types.map(t=>`<option ${(d.type||presetType)&&t.includes(d.type||presetType)?'selected':''}>${t}</option>`).join('')}</select></div><div class="field-row"><div class="field"><label>Fecha</label><input type="date" id="aDate" value="${Safe.attr(d.date||today())}"></div><div class="field"><label>Duración</label><input type="text" id="aDur" placeholder="30 min" value="${vv(d.duration)}"></div></div><div class="field"><label>Distancia (opcional)</label><input type="text" id="aDist" placeholder="2 km" value="${vv(d.distance)}"></div><div class="field"><label>Notas</label><textarea id="aNote" placeholder="Observaciones...">${vv(d.note)}</textarea></div><button class="btn-primary btn-full" onclick="Home.saveActivity()" style="margin-bottom:16px;">${Icon.get('check',17)} ${editId?'Actualizar':'Registrar'}</button>`);
   },
   async editActivity(id){
     showLoading(true);

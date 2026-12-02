@@ -155,7 +155,7 @@ const Passport = {
       <div class="pp-wrap">
         <div class="pp-head">
           <span class="pp-avatar">${pet.photoUrl
-            ? `<img src="${sanitize(pet.photoUrl)}" alt="">`
+            ? `<img src="${Safe.url(pet.photoUrl)}" alt="">`
             : Icon.get('paw', 24)}</span>
           <div class="pp-id">
             <div class="pp-name">${sanitize(pet.name)}</div>
@@ -163,7 +163,7 @@ const Passport = {
           </div>
         </div>
 
-        <div class="pp-qr-frame"><canvas id="ppCanvas" class="pp-qr" role="img" aria-label="Código QR del pasaporte de ${sanitize(pet.name)}"></canvas></div>
+        <div class="pp-qr-frame"><canvas id="ppCanvas" class="pp-qr" role="img" aria-label="Código QR del pasaporte de ${Safe.attr(pet.name)}"></canvas></div>
         <p class="pp-scan">Pídele al veterinario que lo escanee con la cámara de su celular. No necesita instalar nada.</p>
 
         <div class="pp-chips">

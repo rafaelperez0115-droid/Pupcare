@@ -79,7 +79,7 @@ async function exportHistoryPDF() {
 
     // Contenedor oculto
     const container = document.createElement('div');
-    container.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;background:#050816;';
+    container.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;background:#0D0F1E;';
     container.innerHTML = reportHTML;
     document.body.appendChild(container);
 
@@ -103,7 +103,7 @@ async function exportHistoryPDF() {
     const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
 
     // Fondo oscuro de la página
-    pdf.setFillColor(5, 8, 22);
+    pdf.setFillColor(13, 15, 30);
     pdf.rect(0, 0, PAGE_W, PAGE_H, 'F');
 
     const imgData = canvas.toDataURL('image/jpeg', 0.94);
@@ -148,7 +148,7 @@ function buildReportHTML(d) {
 
   // Altura: últimos registros (más reciente primero)
   const heightItems = (heights || []).slice(-6).reverse().map(h => ({
-    title: `${h.height} ${h.unit}`,
+    title: `${sanitize(String(h.height))} ${sanitize(String(h.unit))}`,
     sub: h.date ? formatDate(h.date) : '',
   }));
 
@@ -157,17 +157,17 @@ function buildReportHTML(d) {
     .sort(([,a],[,b]) => b - a)
     .map(([cat, amt]) => ({ title: sanitize(cat), sub: fmtMoney(amt) }));
 
-  const cardStyle = 'background:linear-gradient(135deg,#17152f,#0f1023);border:1px solid rgba(109,94,252,0.15);border-radius:22px;box-shadow:0 8px 30px rgba(0,0,0,.35),0 0 15px rgba(109,94,252,.08);';
-  const P = '#6d5efc', GREEN = '#10B981', AMBER = '#F59E0B', BLUE = '#3B82F6', GRAY = '#8B92A9', WHITE = '#fff';
+  const cardStyle = 'background:linear-gradient(135deg,#1C1B2A,#14141F);border:1px solid rgba(139,92,246,0.15);border-radius:22px;box-shadow:0 8px 30px rgba(0,0,0,.35),0 0 15px rgba(139,92,246,.08);';
+  const P = THEME.primary, GREEN = '#10B981', AMBER = '#F59E0B', BLUE = '#3B82F6', GRAY = '#8B92A9', WHITE = '#fff';
 
   // Foto
   const photoHTML = petPhoto
-    ? `<img src="${petPhoto}" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:4px solid ${P};box-shadow:0 0 20px rgba(109,94,252,0.45);" alt="${pet.name}">`
-    : `<div style="width:120px;height:120px;border-radius:50%;background:#161829;border:4px solid ${P};box-shadow:0 0 20px rgba(109,94,252,0.45);display:flex;align-items:center;justify-content:center;color:${P};">${PDF_ICONS.paw}</div>`;
+    ? `<img src="${Safe.url(petPhoto)}" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:4px solid ${P};box-shadow:0 0 20px rgba(139,92,246,0.45);" alt="${Safe.attr(pet.name)}">`
+    : `<div style="width:120px;height:120px;border-radius:50%;background:#1C1B2A;border:4px solid ${P};box-shadow:0 0 20px rgba(139,92,246,0.45);display:flex;align-items:center;justify-content:center;color:${P};">${PDF_ICONS.paw}</div>`;
 
   // Badge médico
   function statBadge(icon, num, label, color) {
-    return `<div style="flex:1;background:rgba(0,0,0,0.25);border:1px solid rgba(109,94,252,0.12);border-radius:16px;padding:16px 8px;text-align:center;">
+    return `<div style="flex:1;background:rgba(0,0,0,0.25);border:1px solid rgba(139,92,246,0.12);border-radius:16px;padding:16px 8px;text-align:center;">
       <div style="color:${color};display:flex;justify-content:center;margin-bottom:8px;">${icon}</div>
       <div style="font-size:28px;font-weight:800;color:${color};line-height:1;">${num}</div>
       <div style="font-size:12px;color:${GRAY};margin-top:5px;">${label}</div>
@@ -188,7 +188,7 @@ function buildReportHTML(d) {
   // Info card (próxima vacuna / desparasitación)
   function infoCard(icon, iconColor, label, value, valueColor, sub) {
     return `<div style="flex:1;${cardStyle}padding:22px;display:flex;align-items:center;gap:16px;">
-      <div style="width:54px;height:54px;border-radius:50%;background:rgba(109,94,252,0.1);display:flex;align-items:center;justify-content:center;color:${iconColor};flex-shrink:0;">${icon}</div>
+      <div style="width:54px;height:54px;border-radius:50%;background:rgba(139,92,246,0.1);display:flex;align-items:center;justify-content:center;color:${iconColor};flex-shrink:0;">${icon}</div>
       <div>
         <div style="font-size:14px;color:${GRAY};">${label}</div>
         <div style="font-size:22px;font-weight:800;color:${valueColor};margin-top:3px;">${value}</div>
@@ -214,7 +214,7 @@ function buildReportHTML(d) {
     }
     return `<div style="${cardStyle}padding:18px;">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
-        <div style="width:42px;height:42px;border-radius:12px;background:rgba(109,94,252,0.12);display:flex;align-items:center;justify-content:center;color:${iconColor};">${icon}</div>
+        <div style="width:42px;height:42px;border-radius:12px;background:rgba(139,92,246,0.12);display:flex;align-items:center;justify-content:center;color:${iconColor};">${icon}</div>
         <div style="font-size:19px;font-weight:800;color:${WHITE};">${title}${subtitle?`<span style="font-size:13px;font-weight:400;color:${GRAY};margin-left:8px;">${subtitle}</span>`:''}</div>
       </div>
       ${body}
@@ -222,10 +222,10 @@ function buildReportHTML(d) {
   }
 
   // Datos de las secciones
-  const vacItems = vacSnap.docs.map(x=>{ const v=x.data(); let s=formatDate(v.date); if(v.brand)s+=' · '+v.brand; if(v.nextDate)s+=' · Próx: '+formatDate(v.nextDate); return {title:sanitize(v.name),sub:s}; });
-  const dewItems = dewSnap.docs.map(x=>{ const w=x.data(); let s=formatDate(w.date); if(w.type)s+=' · '+w.type; if(w.dose)s+=' · '+w.dose; if(w.nextDate)s+=' · Próx: '+formatDate(w.nextDate); return {title:sanitize(w.product),sub:s}; });
-  const medItems = medSnap.docs.map(x=>{ const m=x.data(); const ended=m.endDate&&new Date(m.endDate+'T00:00:00')<now; const active=m.active!==false&&!ended; let s=''; if(m.dose)s+=m.dose; if(m.frequency)s+=' · '+m.frequency; return {title:`${sanitize(m.name)} ${active?'(Activo)':'(Finalizado)'}`,sub:s}; });
-  const vetItems = vetSnap.docs.map(x=>{ const v=x.data(); let s=formatDate(v.date); if(v.vet)s+=' · Dr. '+sanitize(v.vet); if(v.cost)s+=' · $'+v.cost; return {title:sanitize(v.reason),sub:s}; });
+  const vacItems = vacSnap.docs.map(x=>{ const v=x.data(); let s=formatDate(v.date); if(v.brand)s+=' · '+sanitize(String(v.brand)); if(v.nextDate)s+=' · Próx: '+formatDate(v.nextDate); return {title:sanitize(v.name),sub:s}; });
+  const dewItems = dewSnap.docs.map(x=>{ const w=x.data(); let s=formatDate(w.date); if(w.type)s+=' · '+sanitize(String(w.type)); if(w.dose)s+=' · '+sanitize(String(w.dose)); if(w.nextDate)s+=' · Próx: '+formatDate(w.nextDate); return {title:sanitize(w.product),sub:s}; });
+  const medItems = medSnap.docs.map(x=>{ const m=x.data(); const ended=m.endDate&&new Date(m.endDate+'T00:00:00')<now; const active=m.active!==false&&!ended; let s=''; if(m.dose)s+=sanitize(String(m.dose)); if(m.frequency)s+=' · '+sanitize(String(m.frequency)); return {title:`${sanitize(m.name)} ${active?'(Activo)':'(Finalizado)'}`,sub:s}; });
+  const vetItems = vetSnap.docs.map(x=>{ const v=x.data(); let s=formatDate(v.date); if(v.vet)s+=' · Dr. '+sanitize(v.vet); if(v.cost)s+=' · $'+sanitize(String(v.cost)); return {title:sanitize(v.reason),sub:s}; });
   const noteItems = notesSnap.docs.map(x=>{ const n=x.data(); return {title:`${sanitize(n.mood||'Nota')} — ${formatDate(n.date)}`, sub:sanitize(n.text||'')}; });
 
   // Gráfico de peso SVG
@@ -258,13 +258,13 @@ function buildReportHTML(d) {
         <div style="flex:1;">
           <div style="font-size:44px;font-weight:800;color:${WHITE};line-height:1;">${sanitize(pet.name)}</div>
           <div style="font-size:16px;color:${GRAY};margin-top:8px;">
-            ${pet.breed?sanitize(pet.breed):''}${pet.breed?' &nbsp;·&nbsp; ':''}${pet.birthDate?calcAge(pet.birthDate):''}${pet.currentWeight?' &nbsp;·&nbsp; '+pet.currentWeight+' '+(pet.weightUnit||'kg'):''}
+            ${pet.breed?sanitize(pet.breed):''}${pet.breed?' &nbsp;·&nbsp; ':''}${pet.birthDate?calcAge(pet.birthDate):''}${pet.currentWeight?' &nbsp;·&nbsp; '+sanitize(String(pet.currentWeight))+' '+sanitize(String(pet.weightUnit||'kg')):''}
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px;max-width:420px;">
             ${miniData(PDF_ICONS.calendar,'Nacimiento',pet.birthDate?formatDate(pet.birthDate):'—')}
-            ${miniData(PDF_ICONS.venus,'Sexo',pet.sex||'—')}
+            ${miniData(PDF_ICONS.venus,'Sexo',sanitize(String(pet.sex||'—')))}
             ${miniData(PDF_ICONS.cake,'Edad',pet.birthDate?calcAge(pet.birthDate):'—')}
-            ${miniData(PDF_ICONS.scale,'Peso actual',pet.currentWeight?pet.currentWeight+' '+(pet.weightUnit||'kg'):'—')}
+            ${miniData(PDF_ICONS.scale,'Peso actual',pet.currentWeight?sanitize(String(pet.currentWeight))+' '+sanitize(String(pet.weightUnit||'kg')):'—')}
           </div>
         </div>
         <div style="display:flex;gap:12px;flex-shrink:0;width:280px;">
@@ -306,9 +306,9 @@ function buildReportHTML(d) {
     </div>
 
     <!-- FOOTER -->
-    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:16px;border-top:1px solid rgba(109,94,252,0.12);">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:16px;border-top:1px solid rgba(139,92,246,0.12);">
       <div style="display:flex;align-items:center;gap:6px;font-size:13px;color:${GRAY};">
-        Generado por PupCare <span style="color:${P};">♥</span>
+        Generado por PupCare <span style="color:${P};display:inline-flex;">${Icon.get('paw', 14)}</span>
       </div>
       <div style="font-size:13px;color:${GRAY};">${sanitize(pet.name)} · ${now.toLocaleDateString('es-ES')}</div>
     </div>
@@ -317,8 +317,8 @@ function buildReportHTML(d) {
 }
 
 function buildWeightChartHTML(weights) {
-  const cardStyle = 'background:linear-gradient(135deg,#17152f,#0f1023);border:1px solid rgba(109,94,252,0.15);border-radius:22px;box-shadow:0 8px 30px rgba(0,0,0,.35),0 0 15px rgba(109,94,252,.08);';
-  const P='#6d5efc', GRAY='#8B92A9', WHITE='#fff';
+  const cardStyle = 'background:linear-gradient(135deg,#1C1B2A,#14141F);border:1px solid rgba(139,92,246,0.15);border-radius:22px;box-shadow:0 8px 30px rgba(0,0,0,.35),0 0 15px rgba(139,92,246,.08);';
+  const P=THEME.primary, GRAY='#8B92A9', WHITE='#fff';
 
   if (weights.length < 2) {
     return `<div style="${cardStyle}padding:24px;margin-bottom:18px;">
@@ -352,16 +352,16 @@ function buildWeightChartHTML(weights) {
   for(let i=0;i<=ySteps;i++){
     const val=(scaleMax/ySteps)*i;
     const ly=pT+cH-(i/ySteps)*cH;
-    gridY+=`<line x1="${pL}" y1="${ly}" x2="${W-pR}" y2="${ly}" stroke="rgba(109,94,252,0.12)" stroke-width="1"/>`;
+    gridY+=`<line x1="${pL}" y1="${ly}" x2="${W-pR}" y2="${ly}" stroke="rgba(139,92,246,0.12)" stroke-width="1"/>`;
     gridY+=`<text x="${pL-8}" y="${ly+4}" text-anchor="end" font-size="12" fill="${GRAY}">${Math.round(val)}</text>`;
   }
 
   // Puntos + etiquetas
   let dots='', labels='', xLabels='';
-  pts.forEach(p=>{
-    dots+=`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${P}" stroke="#0f1023" stroke-width="2"/>`;
-    labels+=`<text x="${p.x.toFixed(1)}" y="${(p.y-12).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="${WHITE}">${p.w} ${p.u}</text>`;
-    if(p.d) xLabels+=`<text x="${p.x.toFixed(1)}" y="${H-10}" text-anchor="middle" font-size="11" fill="${GRAY}">${formatDate(p.d).replace(/ de /g,' ')}</text>`;
+  pts.forEach((p,i)=>{
+    dots+=`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${P}" stroke="#14141F" stroke-width="2"/>`;
+    labels+=`<text x="${p.x.toFixed(1)}" y="${(p.y-12).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="${WHITE}">${sanitize(String(p.w))} ${sanitize(String(p.u))}</text>`;
+    if(p.d){ const last=(n>1&&i===n-1); xLabels+=`<text x="${(p.x+(last?10:0)).toFixed(1)}" y="${H-10}" text-anchor="${last?'end':'middle'}" font-size="11" fill="${GRAY}">${formatDate(p.d).replace(/ de /g,' ')}</text>`; }
   });
 
   const curW=weights[n-1];
@@ -372,7 +372,7 @@ function buildWeightChartHTML(weights) {
         <div style="color:${P};">${PDF_ICONS.chartLine}</div>
         <div style="font-size:18px;font-weight:800;color:${WHITE};">Historial de peso <span style="font-size:13px;font-weight:400;color:${GRAY};">(últimos ${n})</span></div>
       </div>
-      <div style="font-size:15px;font-weight:700;color:#a78bfa;">Peso actual: ${curW.weight} ${curW.unit}</div>
+      <div style="font-size:15px;font-weight:700;color:#a78bfa;">Peso actual: ${sanitize(String(curW.weight))} ${sanitize(String(curW.unit))}</div>
     </div>
     <svg width="100%" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
       <defs>

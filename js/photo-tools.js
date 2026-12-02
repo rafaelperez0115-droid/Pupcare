@@ -48,7 +48,7 @@ const PhotoTools = {
       <div class="crop-title">Ajusta el encuadre</div>
       <div class="crop-stage" style="width:${c.VP}px;height:${c.VP}px;">
         <div class="crop-viewport" id="cropViewport" style="width:${c.VP}px;height:${c.VP}px;">
-          <img id="cropImg" src="${c.url}" alt="" draggable="false">
+          <img id="cropImg" src="${Safe.url(c.url)}" alt="" draggable="false">
         </div>
       </div>
       <div class="crop-hint">Arrastra para mover · desliza para acercar</div>
@@ -151,7 +151,7 @@ const PhotoTools = {
     lb.className = 'photo-lightbox';
     lb.innerHTML = `
       <button class="lightbox-close" aria-label="Cerrar">${Icon.get('close',20)}</button>
-      <img src="${url}" alt="Foto de perfil" class="lightbox-img">`;
+      <img src="${Safe.url(url)}" alt="Foto de perfil" class="lightbox-img">`;
     document.body.appendChild(lb);
     requestAnimationFrame(() => lb.classList.add('lightbox-visible'));
     if (typeof lockBodyScroll === 'function') lockBodyScroll();

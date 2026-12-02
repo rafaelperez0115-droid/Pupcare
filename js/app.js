@@ -621,8 +621,8 @@ async function openPetSelector() {
     });
 
     list.innerHTML = pets.map(p => `
-      <div class="pet-select-item ${p.id === PET_ID ? 'active' : ''}" onclick="switchPet('${p.id}')">
-        <img class="pet-select-avatar" src="${p.photoUrl || 'assets/icons/paw.svg'}" alt="${sanitize(p.name)}">
+      <div class="pet-select-item ${p.id === PET_ID ? 'active' : ''}" onclick="switchPet('${Safe.id(p.id)}')">
+        <img class="pet-select-avatar" src="${Safe.url(p.photoUrl) || 'assets/icons/paw.svg'}" alt="${Safe.attr(p.name)}">
         <div class="pet-select-info">
           <div class="pet-select-name">${sanitize(p.name)}${p._shared ? ' <span class="pet-select-tag">Compartida</span>' : ''}</div>
           <div class="pet-select-breed">${sanitize(p.breed || 'Sin raza')}${p.birthDate ? ' · ' + calcAge(p.birthDate) : ''}</div>

@@ -20,8 +20,8 @@ const Profile = {
       <div class="profile-hero">
         <div class="profile-photo-wrap">
           <img id="profilePhoto"
-            src="${pet.photoUrl || 'assets/icons/paw.svg'}"
-            alt="${sanitize(pet.name)}"
+            src="${Safe.url(pet.photoUrl) || 'assets/icons/paw.svg'}"
+            alt="${Safe.attr(pet.name)}"
             class="profile-photo ${pet.photoUrl ? 'profile-photo-clickable' : ''}"
             onclick="Profile.viewPhoto()">
           <button class="photo-edit-btn" onclick="Profile.changePhoto()" aria-label="Cambiar foto">${Icon.get('camera',14)}</button>
@@ -46,7 +46,7 @@ const Profile = {
           </div>
           <div>
             <div style="font-size:0.74rem;color:var(--text2);margin-bottom:2px;">Sexo</div>
-            <div style="font-weight:600;font-size:0.9rem;">${pet.sex || '—'}</div>
+            <div style="font-weight:600;font-size:0.9rem;">${sanitize(String(pet.sex || '—'))}</div>
           </div>
           <div>
             <div style="font-size:0.74rem;color:var(--text2);margin-bottom:2px;">Nacimiento</div>
@@ -65,7 +65,7 @@ const Profile = {
           <div class="measure-box">
             <div class="weight-current-label">Peso actual</div>
             <div class="weight-current-val">
-              ${pet.currentWeight ? pet.currentWeight + ' ' + (pet.weightUnit || 'kg') : '—'}
+              ${pet.currentWeight ? sanitize(String(pet.currentWeight)) + ' ' + sanitize(String(pet.weightUnit || 'kg')) : '—'}
             </div>
             ${this.equivHTML('weight', pet)}
             <div class="measure-actions">
@@ -76,7 +76,7 @@ const Profile = {
           <div class="measure-box">
             <div class="weight-current-label">Altura actual</div>
             <div class="weight-current-val">
-              ${pet.currentHeight ? pet.currentHeight + ' ' + (pet.heightUnit || 'cm') : '—'}
+              ${pet.currentHeight ? sanitize(String(pet.currentHeight)) + ' ' + sanitize(String(pet.heightUnit || 'cm')) : '—'}
             </div>
             ${this.equivHTML('height', pet)}
             <div class="measure-actions">
@@ -330,7 +330,7 @@ const Profile = {
           ${[...records].reverse().slice(0,8).map(r => `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);">
               <span style="font-size:0.85rem;color:var(--text2);">${r.date ? formatDate(r.date) : '—'}</span>
-              <span style="font-weight:700;color:var(--primary);text-align:right;">${Units.fmt(r.w)} ${unit}${Units.weightUnit(r.unit) !== unit ? `<small class="unit-orig"> registrado: ${r.weight} ${r.unit}</small>` : ''}</span>
+              <span style="font-weight:700;color:var(--primary);text-align:right;">${Units.fmt(r.w)} ${unit}${Units.weightUnit(r.unit) !== unit ? `<small class="unit-orig"> registrado: ${sanitize(String(r.weight))} ${sanitize(String(r.unit))}</small>` : ''}</span>
             </div>`).join('')}
         </div>
 
@@ -504,16 +504,16 @@ const Profile = {
     return `
       <div class="field">
         <label>Nombre *</label>
-        <input type="text" id="pName" value="${sanitize(pet.name||'')}" placeholder="Ej: Guts" autocomplete="off">
+        <input type="text" id="pName" value="${Safe.attr(pet.name||'')}" placeholder="Ej: Guts" autocomplete="off">
       </div>
       <div class="field">
         <label>Raza</label>
-        <input type="text" id="pBreed" value="${sanitize(pet.breed||'')}" placeholder="Ej: Bull Terrier Mestizo" autocomplete="off">
+        <input type="text" id="pBreed" value="${Safe.attr(pet.breed||'')}" placeholder="Ej: Bull Terrier Mestizo" autocomplete="off">
       </div>
       <div class="field-row">
         <div class="field">
           <label>Fecha de nacimiento</label>
-          <input type="date" id="pBirth" value="${pet.birthDate||''}">
+          <input type="date" id="pBirth" value="${Safe.attr(pet.birthDate||'')}">
         </div>
         <div class="field">
           <label>Sexo</label>
@@ -526,7 +526,7 @@ const Profile = {
       <div class="field-row">
         <div class="field">
           <label>Peso</label>
-          <input type="number" id="pWeight" value="${pet.currentWeight||''}" placeholder="0.0" min="0" step="0.1">
+          <input type="number" id="pWeight" value="${Safe.attr(pet.currentWeight||'')}" placeholder="0.0" min="0" step="0.1">
         </div>
         <div class="field">
           <label>Unidad</label>
@@ -539,7 +539,7 @@ const Profile = {
       <div class="field-row">
         <div class="field">
           <label>Altura (a la cruz)</label>
-          <input type="number" id="pHeight" value="${pet.currentHeight||''}" placeholder="0.0" min="0" step="0.1">
+          <input type="number" id="pHeight" value="${Safe.attr(pet.currentHeight||'')}" placeholder="0.0" min="0" step="0.1">
         </div>
         <div class="field">
           <label>Unidad</label>
@@ -643,7 +643,7 @@ const Profile = {
       <div class="field-row">
         <div class="field">
           <label>Peso</label>
-          <input type="number" id="wVal" value="${this.data?.currentWeight||''}"
+          <input type="number" id="wVal" value="${Safe.attr(this.data?.currentWeight||'')}"
             placeholder="0.0" min="0" step="0.1">
         </div>
         <div class="field">
@@ -715,7 +715,7 @@ const Profile = {
     const pct = curve[months] || 0.9;
 
     const est  = pet.currentWeight / pct;
-    const unit = pet.weightUnit || 'kg';
+    const unit = Units.weightUnit(pet.weightUnit);
     const min  = (est * 0.88).toFixed(1);
     const max  = (est * 1.12).toFixed(1);
 
@@ -740,7 +740,7 @@ const Profile = {
       <div class="field-row">
         <div class="field">
           <label>Altura (a la cruz)</label>
-          <input type="number" id="hVal" value="${this.data?.currentHeight||''}"
+          <input type="number" id="hVal" value="${Safe.attr(this.data?.currentHeight||'')}"
             placeholder="0.0" min="0" step="0.1">
         </div>
         <div class="field">

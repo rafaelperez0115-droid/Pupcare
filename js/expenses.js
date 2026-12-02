@@ -105,7 +105,7 @@ const Expenses = {
           </div>
         </div>
         <span class="exp-row-amt">${this.fmt(e.amount)}</span>
-        <button class="btn-delete" onclick="Expenses.remove('${e.id}')" aria-label="Eliminar" title="Eliminar">${Icon.get('trash',17)}</button>
+        <button class="btn-delete" onclick="Expenses.remove('${Safe.id(e.id)}')" aria-label="Eliminar" title="Eliminar">${Icon.get('trash',17)}</button>
       </div>`;
   },
 

@@ -28,6 +28,35 @@ const THEME = {
   info:         '#60A5FA',
 };
 
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// SEGURIDAD AL ARMAR HTML
+//
+// Con el acceso familiar otra persona puede guardar datos en tu mascota,
+// asi que todo dato guardado se trata como NO confiable al dibujarlo.
+//   Safe.attr(x)  texto o valor de atributo: escapa & < > " '
+//   Safe.id(x)    id de documento para onclick="Fn('ID')": solo A-Z a-z 0-9 _ -
+//   Safe.url(x)   direccion de imagen: https, http, blob, data:image o assets/
+//                 (si no cumple devuelve '', y la imagen simplemente no carga)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const Safe = {
+  attr(x) {
+    return String(x == null ? '' : x)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  },
+  id(x) {
+    if (typeof x === 'number' && isFinite(x)) x = String(x);
+    return typeof x === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(x) ? x : '';
+  },
+  url(x) {
+    if (typeof x !== 'string') return '';
+    const u = x.trim();
+    if (!/^(https?:\/\/|blob:|data:image\/|assets\/|\.\/)/i.test(u)) return '';
+    if (/[\s"'<>\\`]/.test(u)) return '';
+    return this.attr(u);
+  },
+};
+
 const Icon = {
   // Todos en cuadrícula 24×24, trazo redondeado, sin relleno
   paths: {

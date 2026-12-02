@@ -343,7 +343,7 @@ ${ctx}
   open() {
     if (!PET_ID || !Profile.data) { showToast('Primero registra a tu mascota', 'info'); return; }
     if (!this._busy) this._load();
-    const name = sanitize(Profile.data.name || 'tu mascota');
+    const name = Safe.attr(Profile.data.name || 'tu mascota');
     openModal('Asistente de ' + (Profile.data.name || 'tu mascota'), `
       <div class="as-wrap">
         <div id="asTop"></div>
@@ -357,7 +357,7 @@ ${ctx}
   },
 
   intro() {
-    const name = sanitize(Profile.data.name || 'tu mascota');
+    const name = Safe.attr(Profile.data.name || 'tu mascota');
     return `
       <div class="as-intro">
         <div class="as-intro-ic">${Icon.badge('sparkles', 'primary', 28)}</div>

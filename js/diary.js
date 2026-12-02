@@ -151,8 +151,8 @@ const Diary = {
     ].join('');
     const thumb = e.photoUrl && !open ? `<img class="dy-thumb" src="${this._a(thumbUrl(e.photoUrl, 160))}" alt="" loading="lazy">` : '';
     return `
-      <article class="dy-card${open ? ' is-open' : ''}${e.milestone ? ' is-milestone' : ''}" id="dy_${sanitize(e.id)}">
-        <button type="button" class="dy-main" onclick="Diary.toggle('${sanitize(e.id)}')" aria-expanded="${open}">
+      <article class="dy-card${open ? ' is-open' : ''}${e.milestone ? ' is-milestone' : ''}" id="dy_${Safe.id(e.id)}">
+        <button type="button" class="dy-main" onclick="Diary.toggle('${Safe.id(e.id)}')" aria-expanded="${open}">
           <span class="dy-date"><b>${+d.slice(8, 10)}</b><span>${this.MON3[+d.slice(5, 7) - 1]}</span></span>
           <span class="dy-info">
             ${badges ? `<span class="dy-badges">${badges}</span>` : ''}
@@ -165,8 +165,8 @@ const Diary = {
           <div class="dy-detail">
             ${e.photoUrl ? `<img class="dy-photo" src="${this._a(optimizedUrl(e.photoUrl, 900))}" alt="Foto de la entrada" loading="lazy">` : ''}
             <div class="dy-actions">
-              <button type="button" class="btn-outline petcard-btn" onclick="Diary.openForm('${sanitize(e.id)}')">${Icon.get('edit', 16)} Editar</button>
-              <button type="button" class="btn-outline petcard-btn dy-del" onclick="Diary.remove('${sanitize(e.id)}')">${Icon.get('trash', 16)} Eliminar</button>
+              <button type="button" class="btn-outline petcard-btn" onclick="Diary.openForm('${Safe.id(e.id)}')">${Icon.get('edit', 16)} Editar</button>
+              <button type="button" class="btn-outline petcard-btn dy-del" onclick="Diary.remove('${Safe.id(e.id)}')">${Icon.get('trash', 16)} Eliminar</button>
             </div>
           </div>` : ''}
       </article>`;
@@ -195,7 +195,7 @@ const Diary = {
       `<option value="${m}"${e && e.milestone === m ? ' selected' : ''}>${m}</option>`)).join('');
 
     openModal(e ? 'Editar entrada' : 'Nueva entrada', `
-      <div class="field"><label>Fecha</label><input type="date" id="dDate" value="${e ? e.date : today()}" max="${today()}"></div>
+      <div class="field"><label>Fecha</label><input type="date" id="dDate" value="${Safe.attr(e ? e.date : today())}" max="${today()}"></div>
       <div class="field"><label>Título (opcional)</label><input type="text" id="dTitle" maxlength="80" placeholder="Ej: Su primer día en la playa" value="${this._a(e && e.title)}"></div>
       <div class="field"><label>Hito (opcional)</label><select id="dMile">${miles}</select></div>
       <div class="field"><label>¿Cómo estuvo?</label><div class="mood-grid" id="dMoods">${moods}</div></div>
@@ -344,7 +344,7 @@ const Diary = {
     try {
       const m = this.pickMemory(await this.memorySources(), today());
       if (!m) { host.innerHTML = cta; return; }
-      const click = m.src === 'photo' ? "navigate('album')" : `Diary.open('${sanitize(m.id)}')`;
+      const click = m.src === 'photo' ? "navigate('album')" : `Diary.open('${Safe.id(m.id)}')`;
       const label = m.anniversary ? 'Un día como hoy · ' + this.ago(m.days) : 'Recuerdo · ' + this.ago(m.days);
       const head = m.title || m.milestone || (m.src === 'photo' ? 'Una foto del álbum' : 'Del diario');
       host.innerHTML = `

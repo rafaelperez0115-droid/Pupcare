@@ -198,7 +198,7 @@ const Calendar = {
       else if (e.status === 'today') pill = `<span class="cal-pill warn">${Icon.get('clock', 12)} Hoy</span>`;
       else pill = `<span class="cal-pill ${diff <= 7 ? 'warn' : 'ok'}">${Icon.get('clock', 12)} ${diff === 1 ? 'Mañana' : 'En ' + diff + ' días'}</span>`;
       const action = e.kind === 'task'
-        ? (e.pending ? `<button type="button" class="cal-ev-act" onclick="Calendar.completeTask('${sanitize(e.id)}')">${Icon.get('check', 15)} Completar</button>` : '')
+        ? (e.pending ? `<button type="button" class="cal-ev-act" onclick="Calendar.completeTask('${Safe.id(e.id)}')">${Icon.get('check', 15)} Completar</button>` : '')
         : `<button type="button" class="cal-ev-act" onclick="Calendar.goHealth('${e.kind}')">${Icon.get('eye', 15)} Ver en Salud</button>`;
       return `
         <div class="cal-ev k-${e.kind}${e.status === 'done' ? ' is-done' : ''}">

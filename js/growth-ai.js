@@ -714,7 +714,7 @@ const GrowthAI = {
     const thumbs = (list, side, sel) => list.length < 2 ? '' :
       '<div class="cmp-thumbs" aria-label="' + (side === 'b' ? 'Fotos de antes' : 'Fotos de después') + '">' +
       list.map((u, i) => '<button type="button" class="cmp-thumb' + (i === sel ? ' active' : '') + '" onclick="GrowthAI.pickCompare(\'' + side + '\',' + i + ')">' +
-        '<img src="' + thumbUrl(u, 120) + '" alt="Foto ' + (i + 1) + '"></button>').join('') + '</div>';
+        '<img src="' + Safe.url(thumbUrl(u, 120)) + '" alt="Foto ' + (i + 1) + '"></button>').join('') + '</div>';
     return Compare.html({
       before: { url: optimizedUrl(c.prev[c.bi], 900), label: 'Antes', date: this.monthTitle(this._cmpPrevKey) },
       after:  { url: optimizedUrl(c.cur[c.ai], 900),  label: 'Después', date: this.monthTitle(this._cmpCurKey) },
@@ -877,10 +877,10 @@ const GrowthAI = {
         const legacy = a.schema !== 2;
         const m = a.measured && a.measured.weight ? this._measuredLine(a.measured) : '';
         const thumbs = a.photos && a.photos.cur && a.photos.cur.length
-          ? '<div class="hist-thumbs">' + a.photos.cur.slice(0, 3).map(u => '<img src="' + thumbUrl(u, 100) + '" alt="" loading="lazy">').join('') + '</div>' : '';
-        return '<div class="hist-card" onclick="GrowthAI.viewSaved(\'' + a.id + '\')">' +
+          ? '<div class="hist-thumbs">' + a.photos.cur.slice(0, 3).map(u => '<img src="' + Safe.url(thumbUrl(u, 100)) + '" alt="" loading="lazy">').join('') + '</div>' : '';
+        return '<div class="hist-card" onclick="GrowthAI.viewSaved(\'' + Safe.id(a.id) + '\')">' +
           '<div class="hist-top"><span class="hist-month">' + sanitize(this.monthTitle(a.month)) + '</span>' +
-          '<button class="hist-del" aria-label="Eliminar análisis" onclick="event.stopPropagation();GrowthAI.deleteSaved(\'' + a.id + '\')">' + Icon.get('trash', 17) + '</button></div>' +
+          '<button class="hist-del" aria-label="Eliminar análisis" onclick="event.stopPropagation();GrowthAI.deleteSaved(\'' + Safe.id(a.id) + '\')">' + Icon.get('trash', 17) + '</button></div>' +
           '<div class="hist-meta">' + this._chip(st.label, st.tone, st.icon) +
           (m ? '<span class="ui-chip ui-chip--info">' + Icon.get('ruler', 13) + ' Peso registrado ' + sanitize(m) + '</span>' : '') +
           (legacy ? '<span class="ui-chip ui-chip--plain">Formato anterior</span>' : '') + '</div>' +
@@ -955,7 +955,7 @@ const GrowthAI = {
     }
   },
 
-  tlPhoto(url) { return '<img class="tl-photo" src="' + thumbUrl(url, 220) + '" alt="Foto del mes" loading="lazy">'; },
+  tlPhoto(url) { return '<img class="tl-photo" src="' + Safe.url(thumbUrl(url, 220)) + '" alt="Foto del mes" loading="lazy">'; },
 
   // Se vuelve a dibujar al cambiar de kg a lb (ver Units.refreshViews)
   rerenderTimeline() {
@@ -979,7 +979,7 @@ const GrowthAI = {
         '<div class="tl-facts">' +
           (wl ? '<span class="ui-chip ui-chip--info">' + Icon.get('scale', 13) + ' ' + this._fmtM('weight', wl.v).text + '</span>' : '') +
           (hl ? '<span class="ui-chip ui-chip--info">' + Icon.get('ruler', 13) + ' ' + this._fmtM('height', hl.v).text + '</span>' : '') +
-          (st ? '<button type="button" class="tl-an" onclick="GrowthAI.viewSaved(\'' + m.analysis.id + '\')">' + this._chip(st.label, st.tone, st.icon) + '</button>' : '') +
+          (st ? '<button type="button" class="tl-an" onclick="GrowthAI.viewSaved(\'' + Safe.id(m.analysis.id) + '\')">' + this._chip(st.label, st.tone, st.icon) + '</button>' : '') +
         '</div></div></li>');
     });
     body.innerHTML = '<div class="tl" id="growthTimeline">' +
