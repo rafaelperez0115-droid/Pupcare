@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="PupCare">
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <!-- v6 — cache busting forzado -->
-  <link rel="stylesheet" href="css/style.css?v=51">
+  <link rel="stylesheet" href="css/style.css?v=52">
 </head>
 <body>
 
@@ -107,9 +107,6 @@
       </div>
       <div class="header-actions">
         <button class="btn-header-icon" onclick="openSearch()" aria-label="Buscar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
-        <button class="btn-header-icon" onclick="navigate('perfil')" aria-label="Perfil">
-          <img id="headerPhoto" src="assets/icons/paw.svg" alt="Perfil" class="header-avatar">
-        </button>
         <button class="btn-header-icon" onclick="openSettings()" aria-label="Configuración"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
       </div>
     </header>
@@ -207,6 +204,23 @@
             <button class="font-size-btn" data-size="normal" onclick="setFontSize('normal')" title="Normal">A</button>
             <button class="font-size-btn" data-size="large"  onclick="setFontSize('large')"  title="Grande">A</button>
             <button class="font-size-btn" data-size="xlarge" onclick="setFontSize('xlarge')" title="Muy Grande">A</button>
+          </div>
+        </div>
+        <div class="setting-divider"></div>
+        <div class="setting-row" style="cursor:default;flex-direction:column;align-items:flex-start;gap:14px;">
+          <div style="display:flex;align-items:center;gap:14px;width:100%;">
+            <span class="setting-icon"><svg class="ui-icon " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.5-1-2.6 0-1 .8-1.7 1.8-1.7h2.2a3.7 3.7 0 0 0 3.7-3.7c0-4.2-3.8-7.3-8.5-7.3Z"/><circle cx="7.6" cy="11" r="1.1"/><circle cx="10" cy="7.4" r="1.1"/><circle cx="14.4" cy="7.4" r="1.1"/></svg></span>
+            <div class="setting-info">
+              <div class="setting-label">Color de la app</div>
+              <div class="setting-value" id="accentLabel">Violeta</div>
+            </div>
+          </div>
+          <div class="accent-options" role="group" aria-label="Color de la app">
+            <button class="accent-btn" data-accent="violeta" onclick="Accent.set('violeta')" aria-label="Violeta" aria-pressed="false" style="background:#8B5CF6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
+            <button class="accent-btn" data-accent="azul" onclick="Accent.set('azul')" aria-label="Azul" aria-pressed="false" style="background:#1A75EC"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
+            <button class="accent-btn" data-accent="verde" onclick="Accent.set('verde')" aria-label="Verde" aria-pressed="false" style="background:#0F8A5D"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
+            <button class="accent-btn" data-accent="rosa" onclick="Accent.set('rosa')" aria-label="Rosa" aria-pressed="false" style="background:#DB3287"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
+            <button class="accent-btn" data-accent="ambar" onclick="Accent.set('ambar')" aria-label="Ámbar" aria-pressed="false" style="background:#B5650A"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>
           </div>
         </div>
         <div class="setting-divider"></div>
@@ -335,44 +349,44 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
   <!-- jsPDF y html2canvas se cargan solo al exportar el PDF (ver Libs en pdf-export.js) -->
-  <script src="js/ui-kit.js?v=51"></script>
-  <script src="js/firebase-config.js?v=51"></script>
-  <script src="js/cloudinary-config.js?v=51"></script>
-  <script src="js/app.js?v=51"></script>
-  <script src="js/home.js?v=51"></script>
-  <script src="js/profile.js?v=51"></script>
-  <script src="js/modules.js?v=51"></script>
-  <script src="js/pdf-export.js?v=51"></script>
-  <script src="js/search.js?v=51"></script>
-  <script src="js/growth-models.js?v=51"></script>
-  <script src="js/growth-ai.js?v=51"></script>
-  <script src="js/scan-ai.js?v=51"></script>
-  <script src="js/share-report.js?v=51"></script>
-  <script src="js/expenses.js?v=51"></script>
-  <script src="js/onboarding.js?v=51"></script>
-  <script src="js/push.js?v=51"></script>
-  <script src="js/install-guide.js?v=51"></script>
-  <script src="js/pet-card.js?v=51"></script>
-  <script src="js/qr.js?v=51"></script>
-  <script src="js/passport.js?v=51"></script>
-  <script src="js/calendar.js?v=51"></script>
-  <script src="js/diary.js?v=51"></script>
-  <script src="js/assistant.js?v=51"></script>
-  <script src="js/family.js?v=51"></script>
-  <script src="js/photo-tools.js?v=51"></script>
-  <script src="js/permissions.js?v=51"></script>
-  <script src="js/tips.js?v=51"></script>
-  <script src="js/export-data.js?v=51"></script>
-  <script src="js/account-delete.js?v=51"></script>
-  <script src="js/feedback.js?v=51"></script>
-  <script src="js/demo-data.js?v=51"></script>
+  <script src="js/ui-kit.js?v=52"></script>
+  <script src="js/firebase-config.js?v=52"></script>
+  <script src="js/cloudinary-config.js?v=52"></script>
+  <script src="js/app.js?v=52"></script>
+  <script src="js/home.js?v=52"></script>
+  <script src="js/profile.js?v=52"></script>
+  <script src="js/modules.js?v=52"></script>
+  <script src="js/pdf-export.js?v=52"></script>
+  <script src="js/search.js?v=52"></script>
+  <script src="js/growth-models.js?v=52"></script>
+  <script src="js/growth-ai.js?v=52"></script>
+  <script src="js/scan-ai.js?v=52"></script>
+  <script src="js/share-report.js?v=52"></script>
+  <script src="js/expenses.js?v=52"></script>
+  <script src="js/onboarding.js?v=52"></script>
+  <script src="js/push.js?v=52"></script>
+  <script src="js/install-guide.js?v=52"></script>
+  <script src="js/pet-card.js?v=52"></script>
+  <script src="js/qr.js?v=52"></script>
+  <script src="js/passport.js?v=52"></script>
+  <script src="js/calendar.js?v=52"></script>
+  <script src="js/diary.js?v=52"></script>
+  <script src="js/assistant.js?v=52"></script>
+  <script src="js/family.js?v=52"></script>
+  <script src="js/photo-tools.js?v=52"></script>
+  <script src="js/permissions.js?v=52"></script>
+  <script src="js/tips.js?v=52"></script>
+  <script src="js/export-data.js?v=52"></script>
+  <script src="js/account-delete.js?v=52"></script>
+  <script src="js/feedback.js?v=52"></script>
+  <script src="js/demo-data.js?v=52"></script>
   <script>
     // Limpiar Service Workers viejos y registrar v6
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => {
         regs.forEach(r => r.unregister());
       }).then(() => {
-        navigator.serviceWorker.register('./sw.js?v=51')
+        navigator.serviceWorker.register('./sw.js?v=52')
           .then(r => console.log('SW v6 registrado'))
           .catch(e => console.warn('SW error:', e));
       });
