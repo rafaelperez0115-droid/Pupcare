@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="PupCare">
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <!-- v6 — cache busting forzado -->
-  <link rel="stylesheet" href="css/style.css?v=40">
+  <link rel="stylesheet" href="css/style.css?v=43">
 </head>
 <body>
 
@@ -21,7 +21,7 @@
         <img src="assets/icons/icon-192.png" alt="PupCare" class="load-logo">
       </div>
       <div class="load-name">PupCare</div>
-      <div class="load-tag">El cuidado de tu mejor amigo 🐾</div>
+      <div class="load-tag">El cuidado de tu mejor amigo</div>
     </div>
   </div>
 
@@ -30,7 +30,7 @@
     <div class="auth-bg">
       <div class="auth-container">
         <div class="auth-logo">
-          <div class="auth-icon-wrap">🐾</div>
+          <div class="auth-icon-wrap"><svg class="ui-icon " width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="15.5" rx="4.6" ry="3.8"/><ellipse cx="5.7" cy="10.8" rx="1.8" ry="2.4"/><ellipse cx="9.4" cy="6.6" rx="1.8" ry="2.4"/><ellipse cx="14.6" cy="6.6" rx="1.8" ry="2.4"/><ellipse cx="18.3" cy="10.8" rx="1.8" ry="2.4"/></svg></div>
           <h1>PupCare</h1>
           <p>Centro de control para tu mascota</p>
         </div>
@@ -53,7 +53,7 @@
           <button class="btn-text" onclick="showForgotPassword()">¿Olvidaste tu contraseña?</button>
           <div class="auth-divider"><span>¿Primera vez?</span></div>
           <button class="btn-outline btn-full" onclick="showRegister()">Crear cuenta nueva</button>
-          <button class="btn-demo btn-full" onclick="loginAsDemo()">🎮 Probar modo demo</button>
+          <button class="btn-demo btn-full" onclick="loginAsDemo()"><svg class="ui-icon " width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.8v6.4l5.2-3.2z"/></svg> Probar modo demo</button>
           <p style="text-align:center;font-size:0.72rem;color:var(--text2);margin-top:14px;line-height:1.4;">
             Al usar PupCare aceptas la
             <a href="legal.html" target="_blank" style="color:var(--primary);text-decoration:none;font-weight:600;">Política de Privacidad y Términos</a>
@@ -100,7 +100,7 @@
 
     <header class="app-header">
       <div class="header-left" onclick="openPetSelector()" role="button" tabindex="0" aria-label="Cambiar de mascota" style="cursor:pointer;">
-        <div class="header-logo" id="headerLogoImg">🐾</div>
+        <div class="header-logo" id="headerLogoImg"><svg class="ui-icon " width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="15.5" rx="4.6" ry="3.8"/><ellipse cx="5.7" cy="10.8" rx="1.8" ry="2.4"/><ellipse cx="9.4" cy="6.6" rx="1.8" ry="2.4"/><ellipse cx="14.6" cy="6.6" rx="1.8" ry="2.4"/><ellipse cx="18.3" cy="10.8" rx="1.8" ry="2.4"/></svg></div>
         <div>
           <div class="header-title" id="headerPetTitle">PupCare Control <span style="font-size:0.7em;color:var(--text2);">▾</span></div>
         </div>
@@ -131,7 +131,7 @@
     <div id="searchOverlay" class="search-overlay" style="display:none">
       <div class="search-header">
         <div class="search-input-wrap">
-          <span class="search-icon">🔍</span>
+          <span class="search-icon"><svg class="ui-icon " width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
           <input type="text" id="searchInput" placeholder="Buscar vacunas, notas, actividades..."
             oninput="performSearch(this.value)" autocomplete="off">
           <button class="search-clear" onclick="clearSearch()" id="searchClearBtn" style="display:none" aria-label="Borrar búsqueda"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -140,7 +140,7 @@
       </div>
       <div class="search-results" id="searchResults">
         <div class="search-hint">
-          <div style="font-size:2.5rem;margin-bottom:10px;">🔍</div>
+          <div class="search-hint-ic"><svg class="ui-icon " width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></div>
           <p>Busca en todo el historial de tu mascota</p>
           <p style="font-size:0.8rem;margin-top:6px;">Vacunas, medicamentos, notas, actividades, visitas y más</p>
         </div>
@@ -149,7 +149,7 @@
 
     <!-- Banner offline -->
     <div id="offlineBanner" style="display:none" role="alert">
-      <span>📡</span>
+      <span class="offline-ic"><svg class="ui-icon " width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5l17 17"/><path d="M9 16.3a4.2 4.2 0 0 1 6 0"/><path d="M5.4 12.4a9 9 0 0 1 3.4-2.1M13.4 9.7a9 9 0 0 1 5.2 2.7"/><path d="M12 19.6v.01"/></svg></span>
       <span>Sin conexión — los cambios se guardarán cuando vuelva internet</span>
     </div>
 
@@ -196,7 +196,7 @@
       <div class="panel-body">
         <div class="setting-row" style="cursor:default;flex-direction:column;align-items:flex-start;gap:14px;">
           <div style="display:flex;align-items:center;gap:14px;width:100%;">
-            <span class="setting-icon">🔤</span>
+            <span class="setting-icon"><svg class="ui-icon " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 18 8.5 6l5 12M5.6 13.5h5.8"/><circle cx="17.2" cy="14.8" r="2.6"/><path d="M19.8 12.2V18"/></svg></span>
             <div class="setting-info">
               <div class="setting-label">Tamaño de letra</div>
               <div class="setting-value" id="fontSizeLabel">Normal</div>
@@ -211,7 +211,7 @@
         </div>
         <div class="setting-divider"></div>
         <div class="setting-row" onclick="toggleNotifications()">
-          <span class="setting-icon">🔔</span>
+          <span class="setting-icon"><svg class="ui-icon " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2H4.5z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></span>
           <div class="setting-info">
             <div class="setting-label">Notificaciones de tareas</div>
             <div class="setting-value" id="notifLabel">Desactivadas</div>
@@ -220,7 +220,7 @@
         </div>
         <div class="setting-divider"></div>
         <div class="setting-row" onclick="Push.toggle()">
-          <span class="setting-icon">📲</span>
+          <span class="setting-icon"><svg class="ui-icon " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.6"/><path d="M11 17.5h2"/></svg></span>
           <div class="setting-info">
             <div class="setting-label">Avisos push</div>
             <div class="setting-sublabel">Te avisan aunque la app esté cerrada</div>
@@ -230,7 +230,7 @@
         </div>
         <div class="setting-divider"></div>
         <div class="setting-row" onclick="exportHistoryPDF()">
-          <span class="setting-icon">📄</span>
+          <span class="setting-icon"><svg class="ui-icon " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="4.5" width="13" height="16" rx="2.5"/><path d="M9 4.5v-1h6v1"/><path d="M9 10h6M9 13.5h6M9 17h3.5"/></svg></span>
           <div class="setting-info">
             <div class="setting-label">Exportar historial médico</div>
             <div class="setting-value">Genera un PDF para el veterinario</div>
@@ -239,7 +239,7 @@
         </div>
         <div class="setting-divider"></div>
         <div class="setting-row" onclick="ExportData.export()">
-          <span class="setting-icon">💾</span>
+          <span class="setting-icon"><svg class="ui-icon " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 19.5h14"/></svg></span>
           <div class="setting-info">
             <div class="setting-label">Exportar mis datos</div>
             <div class="setting-value">Respaldo completo de todas tus mascotas</div>
@@ -248,7 +248,7 @@
         </div>
         <div class="setting-divider"></div>
         <div class="setting-row" onclick="Permissions.open()">
-          <span class="setting-icon">🔐</span>
+          <span class="setting-icon"><svg class="ui-icon " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></span>
           <div class="setting-info">
             <div class="setting-label">Privacidad y permisos</div>
             <div class="setting-value">Qué usa la app y cómo controlarlo</div>
@@ -257,7 +257,7 @@
         </div>
         <div class="setting-divider"></div>
         <div class="setting-row" onclick="window.open('legal.html','_blank')">
-          <span class="setting-icon">📜</span>
+          <span class="setting-icon"><svg class="ui-icon " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l4 4V20.5H6z"/><path d="M15 3.5v4h4"/><path d="M9 12h7M9 15.5h7"/></svg></span>
           <div class="setting-info">
             <div class="setting-label">Privacidad y términos</div>
             <div class="setting-value">Qué datos guardamos y cómo</div>
@@ -266,7 +266,7 @@
         </div>
         <div class="setting-divider"></div>
         <div class="setting-row" onclick="Feedback.open()">
-          <span class="setting-icon">💬</span>
+          <span class="setting-icon"><svg class="ui-icon " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 17 16h-5.5L8 19.5V16H7a2.5 2.5 0 0 1-2.5-2.5z"/></svg></span>
           <div class="setting-info">
             <div class="setting-label">Enviar sugerencia</div>
             <div class="setting-value">Reporta un problema o propón una mejora</div>
@@ -275,7 +275,7 @@
         </div>
         <div class="setting-divider"></div>
         <div class="setting-row" id="resetDemoRow" onclick="resetDemoData()" style="display:none;">
-          <span class="setting-icon">🔄</span>
+          <span class="setting-icon"><svg class="ui-icon " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 0 1-13 5.1"/><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.8 3.8v3.4h-3.4M6.2 20.2v-3.4h3.4"/></svg></span>
           <div class="setting-info">
             <div class="setting-label" style="color:var(--primary)">Reiniciar datos demo</div>
             <div class="setting-value">Carga datos de ejemplo frescos</div>
@@ -283,7 +283,7 @@
           <div class="setting-arrow">›</div>
         </div>
         <div class="setting-row" onclick="logout()">
-          <span class="setting-icon">🚪</span>
+          <span class="setting-icon is-danger"><svg class="ui-icon " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10"/><path d="m14.5 8 4 4-4 4M18.5 12h-9"/></svg></span>
           <div class="setting-info">
             <div class="setting-label" style="color:var(--danger)">Cerrar sesión</div>
           </div>
@@ -291,7 +291,7 @@
         </div>
         <div class="setting-divider"></div>
         <div class="setting-row" id="deleteAccountRow" onclick="AccountDelete.start()">
-          <span class="setting-icon">🗑️</span>
+          <span class="setting-icon is-danger"><svg class="ui-icon " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/><path d="M10 11v5M14 11v5"/></svg></span>
           <div class="setting-info">
             <div class="setting-label" style="color:var(--danger)">Eliminar mi cuenta</div>
             <div class="setting-value">Borra todos tus datos para siempre</div>
@@ -338,38 +338,38 @@
   <!-- jsPDF para exportar historial -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="js/ui-kit.js?v=40"></script>
-  <script src="js/firebase-config.js?v=40"></script>
-  <script src="js/cloudinary-config.js?v=40"></script>
-  <script src="js/app.js?v=40"></script>
-  <script src="js/home.js?v=40"></script>
-  <script src="js/profile.js?v=40"></script>
-  <script src="js/modules.js?v=40"></script>
-  <script src="js/pdf-export.js?v=40"></script>
-  <script src="js/search.js?v=40"></script>
-  <script src="js/growth-models.js?v=40"></script>
-  <script src="js/growth-ai.js?v=40"></script>
-  <script src="js/scan-ai.js?v=40"></script>
-  <script src="js/share-report.js?v=40"></script>
-  <script src="js/expenses.js?v=40"></script>
-  <script src="js/onboarding.js?v=40"></script>
-  <script src="js/push.js?v=40"></script>
-  <script src="js/install-guide.js?v=40"></script>
-  <script src="js/pet-card.js?v=40"></script>
-  <script src="js/photo-tools.js?v=40"></script>
-  <script src="js/permissions.js?v=40"></script>
-  <script src="js/tips.js?v=40"></script>
-  <script src="js/export-data.js?v=40"></script>
-  <script src="js/account-delete.js?v=40"></script>
-  <script src="js/feedback.js?v=40"></script>
-  <script src="js/demo-data.js?v=40"></script>
+  <script src="js/ui-kit.js?v=43"></script>
+  <script src="js/firebase-config.js?v=43"></script>
+  <script src="js/cloudinary-config.js?v=43"></script>
+  <script src="js/app.js?v=43"></script>
+  <script src="js/home.js?v=43"></script>
+  <script src="js/profile.js?v=43"></script>
+  <script src="js/modules.js?v=43"></script>
+  <script src="js/pdf-export.js?v=43"></script>
+  <script src="js/search.js?v=43"></script>
+  <script src="js/growth-models.js?v=43"></script>
+  <script src="js/growth-ai.js?v=43"></script>
+  <script src="js/scan-ai.js?v=43"></script>
+  <script src="js/share-report.js?v=43"></script>
+  <script src="js/expenses.js?v=43"></script>
+  <script src="js/onboarding.js?v=43"></script>
+  <script src="js/push.js?v=43"></script>
+  <script src="js/install-guide.js?v=43"></script>
+  <script src="js/pet-card.js?v=43"></script>
+  <script src="js/photo-tools.js?v=43"></script>
+  <script src="js/permissions.js?v=43"></script>
+  <script src="js/tips.js?v=43"></script>
+  <script src="js/export-data.js?v=43"></script>
+  <script src="js/account-delete.js?v=43"></script>
+  <script src="js/feedback.js?v=43"></script>
+  <script src="js/demo-data.js?v=43"></script>
   <script>
     // Limpiar Service Workers viejos y registrar v6
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => {
         regs.forEach(r => r.unregister());
       }).then(() => {
-        navigator.serviceWorker.register('./sw.js?v=40')
+        navigator.serviceWorker.register('./sw.js?v=43')
           .then(r => console.log('SW v6 registrado'))
           .catch(e => console.warn('SW error:', e));
       });
