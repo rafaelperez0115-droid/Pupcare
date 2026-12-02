@@ -4487,3 +4487,124 @@ button:active:not(:disabled) {
 .fam-join-list strong { color: var(--text); }
 .fam-li-ic { flex-shrink: 0; width: 28px; height: 28px; display: grid; place-items: center; color: var(--primary-light); background: rgba(var(--primary-rgb), 0.14); border-radius: 9px; }
 .fam-join .field { text-align: left; }
+
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   v52 · INICIO NUEVO + COLOR DE LA APP
+   Menos cajas y más aire: la mascota es la protagonista.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+
+/* Encabezado: la foto de la mascota junto a su nombre */
+.header-logo.has-photo { background: var(--card2); padding: 0; overflow: hidden; border-radius: 50%; box-shadow: 0 0 0 2px rgba(var(--primary-rgb), 0.55); }
+.header-logo.has-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.header-caret { display: inline-flex; vertical-align: middle; color: var(--text2); margin-left: 2px; }
+
+/* A. Hero */
+.home-hero {
+  position: relative; height: clamp(320px, 52vh, 460px);
+  border-radius: 30px; overflow: hidden; margin-bottom: 22px;
+  background: var(--card2); cursor: pointer; isolation: isolate;
+  transition: transform 0.16s ease;
+}
+.home-hero:active { transform: scale(0.99); }
+.home-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.home-hero-paw { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(var(--primary-rgb), 0.55);
+  background: radial-gradient(circle at 50% 40%, rgba(var(--primary-rgb), 0.22), transparent 65%); }
+.home-hero-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,15,30,0) 42%, rgba(13,15,30,0.55) 68%, rgba(13,15,30,0.94) 100%); }
+.home-hero-body { position: absolute; left: 20px; right: 20px; bottom: 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.home-hero-chip { padding: 7px 12px 7px 10px; font-size: 0.8rem; background: rgba(13,15,30,0.62) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--text); }
+.home-hero-chip.ui-chip--success { color: #6EE7B7; }
+.home-hero-chip.ui-chip--warning { color: #FCD34D; }
+.home-hero-chip.ui-chip--danger  { color: #FCA5A5; }
+.home-hero-name { margin: 0; font-size: 2.75rem; font-weight: 800; line-height: 1; letter-spacing: -0.03em; color: #fff; overflow-wrap: anywhere; }
+.home-hero-meta { margin: 0; font-size: 0.95rem; color: rgba(255,255,255,0.84); line-height: 1.35; }
+
+/* B. Accesos rápidos */
+.h2-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
+.h2-q { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 2px 0; font-size: 0.82rem; font-weight: 600; color: var(--text); }
+.h2-q-ic { width: 60px; height: 60px; border-radius: 20px; display: grid; place-items: center; background: var(--card2); color: var(--primary-light); transition: transform 0.12s ease, background var(--tr); }
+.h2-q-ic.is-main { background: var(--primary); color: #fff; box-shadow: 0 8px 22px var(--primary-glow); }
+.h2-q:active .h2-q-ic { transform: scale(0.93); }
+.h2-sheet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 8px; padding: 6px 0 10px; }
+.h2-sheet-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 0.84rem; font-weight: 600; color: var(--text); padding: 4px 0; }
+.h2-sheet-btn:active .h2-q-ic { transform: scale(0.93); }
+
+/* C. Clima compacto */
+.home2 .weather-card { background: var(--card); border: 1px solid transparent; border-radius: 22px; padding: 12px 16px; margin-bottom: 26px; gap: 14px; }
+.home2 .weather-activate { border: 1px dashed rgba(var(--primary-rgb), 0.45); }
+.home2 .weather-icon { color: var(--primary-light); display: flex; }
+.home2 .weather-info { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.home2 .weather-main { display: flex; align-items: baseline; gap: 8px; flex-shrink: 0; }
+.home2 .weather-temp { font-size: 1.55rem; line-height: 1; color: var(--text); }
+.home2 .weather-desc { margin: 0; font-size: 0.86rem; color: var(--text2); }
+.home2 .weather-tip { flex: 1; margin: 0; font-style: normal; font-size: 0.82rem; color: var(--text2); text-align: right; line-height: 1.3; }
+.home2 .weather-activate .weather-info { display: block; }
+.home2 .weather-activate .weather-tip { text-align: left; margin-top: 2px; }
+
+/* D. Próximamente */
+.h2-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.h2-title { margin: 0; font-size: 1.3rem; font-weight: 800; letter-spacing: -0.01em; }
+.h2-link { font-size: 0.88rem; font-weight: 600; color: var(--primary-light); padding: 10px 0; }
+.home2 .h2-ev { background: none; border: 0; border-bottom: 1px solid rgba(255,255,255,0.06); border-radius: 0; padding: 12px 0; margin: 0; gap: 14px; }
+.home2 .h2-ev:last-child { border-bottom: 0; }
+.home2 .h2-ev .upcoming-title { font-size: 0.98rem; }
+.home2 .h2-ev .upcoming-date { font-size: 0.85rem; }
+.h2-ev-date { width: 46px; flex-shrink: 0; text-align: center; }
+.h2-ev-date b { display: block; font-size: 1.4rem; font-weight: 800; line-height: 1; }
+.h2-ev-date span { display: block; font-size: 0.7rem; font-weight: 700; color: var(--text2); margin-top: 3px; letter-spacing: 0.04em; }
+.home2 .h2-ev .upcoming-badge { background: none; padding: 0; font-size: 0.8rem; text-align: right; }
+.home2 .h2-ev .upcoming-badge.ok { color: var(--primary-light); }
+.h2-ev-check { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; color: var(--success); background: rgba(var(--success-rgb), 0.12); }
+.h2-empty { display: flex; align-items: center; gap: 10px; padding: 12px 0; color: var(--text2); font-size: 0.92rem; }
+.h2-empty .ui-icon { color: var(--success); }
+.h2-add { display: inline-flex; align-items: center; gap: 6px; padding: 10px 0 0; font-size: 0.88rem; font-weight: 600; color: var(--primary-light); }
+
+/* E. Resumen del día: una línea, sin cajas */
+.home2 #todayRow { margin: 6px 0 26px; }
+.home2 .today-card { background: none; border: 0; border-top: 1px solid rgba(255,255,255,0.06); border-bottom: 1px solid rgba(255,255,255,0.06); border-radius: 0; box-shadow: none; margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.home2 .today-cell { padding: 14px 10px 14px 0; gap: 3px; }
+.home2 .today-cell + .today-cell { border-left: 1px solid rgba(255,255,255,0.06); padding-left: 14px; }
+.home2 .today-ic, .home2 .today-go { display: none; }
+.home2 .today-top { padding: 0; }
+.home2 .today-label { font-size: 0.74rem; font-weight: 500; }
+.home2 .today-val { font-size: 1.15rem; }
+.home2 .today-sub { font-size: 0.74rem; -webkit-line-clamp: 1; }
+
+/* F. Recuerdo con foto grande */
+.dy-memory--photo { position: relative; display: block; padding: 0; height: 220px; border: 0; border-radius: 26px; overflow: hidden; background: var(--card2); }
+.dy-memory--photo .dy-mem-img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
+.dy-memory--photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,15,30,0) 38%, rgba(13,15,30,0.9) 100%); }
+.dy-memory--photo .dy-mem-info { position: absolute; left: 18px; right: 18px; bottom: 16px; z-index: 1; }
+.dy-memory--photo .dy-mem-label { color: #fff; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.7rem; }
+.dy-memory--photo .dy-mem-title { color: #fff; font-size: 1.05rem; }
+.dy-memory--photo .dy-mem-text { color: rgba(255,255,255,0.82); }
+.home2 #memoryCard { margin-bottom: 14px; }
+
+/* G. Asistente */
+.h2-assist { width: 100%; display: flex; align-items: center; gap: 14px; padding: 15px 16px; border-radius: 22px; background: var(--card); color: var(--text2); text-align: left; margin-bottom: 14px; }
+.h2-assist:active { background: var(--card2); }
+.h2-assist-ic { width: 42px; height: 42px; flex-shrink: 0; border-radius: 14px; display: grid; place-items: center; color: var(--primary-light); background: rgba(var(--primary-rgb), 0.16); }
+.h2-assist-info { flex: 1; min-width: 0; }
+.h2-assist-title { display: block; font-size: 0.98rem; font-weight: 700; color: var(--text); }
+.h2-assist-sub { display: block; font-size: 0.8rem; color: var(--text2); margin-top: 2px; }
+
+/* H. Más sobre… */
+.h2-more { margin-top: 4px; }
+.h2-more-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 14px; font-size: 0.9rem; font-weight: 600; color: var(--text2); border-radius: 16px; }
+.h2-more-btn .ui-icon { transition: transform 0.2s ease; }
+.h2-more-btn.open .ui-icon { transform: rotate(180deg); }
+#homeMore { padding-top: 8px; animation: h2In 0.25s ease; }
+@keyframes h2In { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Color de la app (Ajustes) */
+.accent-options { display: flex; gap: 12px; width: 100%; padding: 0 0 4px 44px; flex-wrap: wrap; }
+.accent-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.12); transition: transform 0.12s ease; }
+.accent-btn svg { opacity: 0; transition: opacity 0.15s ease; }
+.accent-btn.active { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px currentColor; color: #fff; }
+.accent-btn.active svg { opacity: 1; }
+.accent-btn:active { transform: scale(0.92); }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero, .h2-q-ic, .accent-btn, .h2-more-btn .ui-icon { transition: none; }
+  #homeMore { animation: none; }
+}
