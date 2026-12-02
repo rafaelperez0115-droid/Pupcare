@@ -4817,3 +4817,17 @@ label { font-size: 0.86rem; font-weight: 600; color: var(--text2); letter-spacin
   background: linear-gradient(180deg, rgba(16,16,25,0) 0%, var(--bg2) 22%);
 }
 .modal-actions .btn-primary { margin: 0 !important; min-height: 54px; border-radius: 16px; font-size: 1rem; box-shadow: 0 10px 24px var(--primary-glow); }
+
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   v56 · PASAPORTE con el estilo nuevo
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.pp-wrap { gap: 16px; }
+.pp-head { flex-direction: column; text-align: center; gap: 10px; }
+.pp-avatar { width: 84px; height: 84px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.55); }
+.pp-name { font-size: 1.5rem; }
+.pp-sub { font-size: 0.9rem; }
+.pp-qr-frame { max-width: 280px; border-radius: 24px; padding: 12px; }
+.pp-chip { border: 0; background: var(--card); font-weight: 600; padding: 7px 12px; }
+.pp-actions .btn-primary { min-height: 52px; border-radius: 16px; }
+.pp-actions .petcard-btn { min-height: 48px; border-radius: 14px; }
