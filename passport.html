@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0D0F1E">
+<title>Pasaporte digital · PupCare</title>
+<style>
+  :root {
+    --bg: #0D0F1E; --card: #14141F; --card2: #1C1B2A; --border: #2B2A40;
+    --text: #F5F3FF; --text2: #B8B8CC; --text3: #8E8EA6;
+    --primary: #8B5CF6; --primary-soft: rgba(139,92,246,.16);
+    --ok: #34D399; --ok-soft: rgba(52,211,153,.14);
+    --warn: #FBBF24; --warn-soft: rgba(251,191,36,.14);
+    --bad: #F87171; --bad-soft: rgba(248,113,113,.14);
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #F5F4FB; --card: #FFFFFF; --card2: #F0EEF9; --border: #DDDAEE;
+      --text: #17152B; --text2: #4A4768; --text3: #6B6889;
+      --primary: #6D4AE0; --primary-soft: rgba(109,74,224,.1);
+      --ok: #0E8A5F; --ok-soft: rgba(14,138,95,.1);
+      --warn: #A66200; --warn-soft: rgba(166,98,0,.1);
+      --bad: #C0392B; --bad-soft: rgba(192,57,43,.1);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    line-height: 1.5; min-height: 100vh; padding: 18px 14px 48px;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  .ic { display: inline-flex; vertical-align: middle; flex-shrink: 0; }
+  .ic svg { display: block; }
+
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: .14em; font-size: .78rem; color: var(--text2); }
+  .brand .ic { color: var(--primary); }
+  .tag { font-size: .74rem; font-weight: 700; color: var(--primary); background: var(--primary-soft); padding: 4px 10px; border-radius: 999px; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 12px; }
+  .hero { text-align: center; padding: 24px 16px 20px; background: linear-gradient(160deg, var(--card2), var(--card)); }
+  .avatar { width: 72px; height: 72px; border-radius: 22px; margin: 0 auto 12px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); }
+  h1 { font-size: 1.7rem; line-height: 1.15; word-break: break-word; }
+  .sub { color: var(--text2); font-size: .92rem; margin-top: 4px; }
+  .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+  .fact { font-size: .8rem; color: var(--text2); background: var(--card2); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; }
+  .fact b { color: var(--text); font-weight: 700; }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .tile { border-radius: 16px; padding: 13px 12px; border: 1px solid var(--border); background: var(--card); }
+  .tile .lbl { display: flex; align-items: center; gap: 6px; font-size: .74rem; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: .04em; }
+  .tile .st { display: flex; align-items: center; gap: 6px; font-size: 1.02rem; font-weight: 800; margin-top: 6px; }
+  .tile .dt { font-size: .76rem; color: var(--text2); margin-top: 3px; line-height: 1.35; }
+  .tile.ok { background: var(--ok-soft); border-color: transparent; } .tile.ok .st { color: var(--ok); }
+  .tile.warn { background: var(--warn-soft); border-color: transparent; } .tile.warn .st { color: var(--warn); }
+  .tile.bad { background: var(--bad-soft); border-color: transparent; } .tile.bad .st { color: var(--bad); }
+  .tile.none .st { color: var(--text3); }
+
+  h2 { display: flex; align-items: center; gap: 8px; font-size: 1rem; margin-bottom: 4px; }
+  h2 .ic { color: var(--primary); }
+  .count { margin-left: auto; font-size: .74rem; font-weight: 700; color: var(--text3); }
+  .list { list-style: none; }
+  .row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 11px 0; border-top: 1px solid var(--border); }
+  .list .row:first-child { border-top: 0; }
+  .rt { font-weight: 700; font-size: .93rem; word-break: break-word; }
+  .rm { font-size: .8rem; color: var(--text2); margin-top: 2px; word-break: break-word; }
+  .pill { flex-shrink: 0; font-size: .72rem; font-weight: 800; padding: 4px 9px; border-radius: 999px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+  .pill.ok { color: var(--ok); background: var(--ok-soft); }
+  .pill.warn { color: var(--warn); background: var(--warn-soft); }
+  .pill.bad { color: var(--bad); background: var(--bad-soft); }
+  .old { opacity: .72; }
+
+  .note { font-size: .78rem; color: var(--text2); line-height: 1.55; }
+  .note .ic { color: var(--text3); margin-right: 4px; }
+  .stale { display: flex; gap: 8px; align-items: flex-start; font-size: .82rem; color: var(--warn); background: var(--warn-soft); border-radius: 14px; padding: 11px 13px; margin-bottom: 12px; }
+  .btn { display: block; width: 100%; margin-top: 12px; padding: 13px; border-radius: 14px; border: 1px solid var(--border); background: var(--card2); color: var(--text); font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer; }
+  .msg { text-align: center; padding: 38px 18px; }
+  .msg .avatar { margin-bottom: 14px; }
+  .msg p { color: var(--text2); font-size: .92rem; margin-top: 8px; }
+  .foot { text-align: center; font-size: .72rem; color: var(--text3); margin-top: 18px; }
+
+  @media print {
+    :root { --bg: #fff; --card: #fff; --card2: #f4f4f8; --border: #ccc; --text: #000; --text2: #333; --text3: #555; --primary: #4b2fb0; }
+    body { padding: 0; }
+    .btn, .tag { display: none; }
+    .card, .tile { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><span class="ic" id="logo"></span> PUPCARE</div>
+    <span class="tag">Pasaporte digital</span>
+  </div>
+  <main id="app"><noscript>Esta página necesita JavaScript para mostrar el pasaporte.</noscript></main>
+  <p class="foot">Hecho con PupCare</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // Iconos (solo constantes de esta página; nunca datos del enlace)
+  var IC = {"paw":"<ellipse cx=\"12\" cy=\"15.5\" rx=\"4.6\" ry=\"3.8\"/><ellipse cx=\"5.7\" cy=\"10.8\" rx=\"1.8\" ry=\"2.4\"/><ellipse cx=\"9.4\" cy=\"6.6\" rx=\"1.8\" ry=\"2.4\"/><ellipse cx=\"14.6\" cy=\"6.6\" rx=\"1.8\" ry=\"2.4\"/><ellipse cx=\"18.3\" cy=\"10.8\" rx=\"1.8\" ry=\"2.4\"/>","syringe":"<path d=\"M16 3.5l4.5 4.5\"/><path d=\"M14 6l4 4\"/><path d=\"M13.5 6.5l4 4-8.5 8.5-4-4z\"/><path d=\"M5 19l-2 2\"/><path d=\"M11 9l2 2M9 11l2 2\"/>","bug":"<ellipse cx=\"12\" cy=\"13.5\" rx=\"4.5\" ry=\"5.5\"/><path d=\"M12 8V5.5M9 5l1.5 1.5M15 5l-1.5 1.5\"/><path d=\"M7.5 11l-3-1.5M7.5 15l-3 1.5M16.5 11l3-1.5M16.5 15l3 1.5M12 8v11\"/>","hospital":"<rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"2.5\"/><path d=\"M12 9v7M8.5 12.5h7\"/>","pill":"<g transform=\"rotate(-35 12 12)\"><rect x=\"3.5\" y=\"8.5\" width=\"17\" height=\"7\" rx=\"3.5\"/><path d=\"M12 8.5v7\"/></g>","check":"<path d=\"m5 12.5 4.5 4.5L19 7.5\"/>","alert":"<path d=\"M12 4 3 19.5h18z\"/><path d=\"M12 10v4.5M12 17.2v.01\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/>","info":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 11v5M12 8v.01\"/>","qr":"<rect x=\"4\" y=\"4\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"14\" y=\"4\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"4\" y=\"14\" width=\"6\" height=\"6\" rx=\"1\"/><path d=\"M14 14h3v3M20 14v.01M14 20h3M20 17v3\"/>"};
+
+  var app = document.getElementById('app');
+  function svg(name, size) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[name] || '') + '</svg>';
+  }
+  function icon(name, size) {
+    var s = document.createElement('span');
+    s.className = 'ic';
+    s.innerHTML = svg(name, size || 18);
+    return s;
+  }
+  // Todo texto que viene del enlace entra SOLO con textContent
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null && text !== '') e.textContent = text;
+    return e;
+  }
+  document.getElementById('logo').innerHTML = svg('paw', 18);
+
+  // ── Fechas ──
+  var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  function parse(s) {
+    if (!/^\d{8}$/.test(String(s || ''))) return null;
+    var y = +s.slice(0, 4), m = +s.slice(4, 6), d = +s.slice(6, 8);
+    var dt = new Date(y, m - 1, d);
+    return (dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d) ? dt : null;
+  }
+  function fmt(dt) { return dt.getDate() + ' ' + MESES[dt.getMonth()] + ' ' + dt.getFullYear(); }
+  function dayDiff(a, b) { return Math.round((a - b) / 86400000); }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  var now = new Date(); now.setHours(0, 0, 0, 0);
+
+  function age(birth) {
+    if (!birth) return '';
+    var months = (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth());
+    if (now.getDate() < birth.getDate()) months--;
+    if (months < 0) return '';
+    if (months >= 12) {
+      var y = Math.floor(months / 12), m = months % 12;
+      return plural(y, 'año', 'años') + (m ? ' y ' + plural(m, 'mes', 'meses') : '');
+    }
+    if (months >= 1) return plural(months, 'mes', 'meses');
+    var days = Math.max(0, dayDiff(now, birth));
+    return days >= 7 ? plural(Math.floor(days / 7), 'semana', 'semanas') : plural(days, 'día', 'días');
+  }
+
+  // ── Decodificar el enlace ──
+  function toBytes(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  async function inflate(bytes) {
+    var ds = new DecompressionStream('deflate-raw');
+    var w = ds.writable.getWriter();
+    w.write(bytes).catch(function () {});
+    w.close().catch(function () {});
+    var reader = ds.readable.getReader(), chunks = [], total = 0;
+    for (;;) {
+      var r = await reader.read();
+      if (r.done) break;
+      total += r.value.length;
+      if (total > 262144) { reader.cancel(); throw new Error('grande'); }   // protección ante enlaces manipulados
+      chunks.push(r.value);
+    }
+    var out = new Uint8Array(total), p = 0;
+    chunks.forEach(function (c) { out.set(c, p); p += c.length; });
+    return out;
+  }
+  async function decode(hash) {
+    var tag = hash.charAt(0), bytes = toBytes(hash.slice(1));
+    if (tag === 'z') {
+      if (typeof DecompressionStream !== 'function') throw new Error('sincompresion');
+      bytes = await inflate(bytes);
+    } else if (tag !== 'j') throw new Error('formato');
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  // ── Validar y limpiar (el enlace puede haber sido manipulado) ──
+  function str(x, n) { return typeof x === 'string' ? x.slice(0, n) : ''; }
+  function rows(x, max, fields) {
+    if (!Array.isArray(x)) return [];
+    return x.slice(0, max).filter(Array.isArray).map(function (r) {
+      var o = [];
+      for (var i = 0; i < fields; i++) o.push(str(r[i], 80));
+      return o;
+    });
+  }
+  function clean(d) {
+    if (!d || typeof d !== 'object' || d.v !== 1) throw new Error('formato');
+    var w = Array.isArray(d.w) && typeof d.w[0] === 'number' && d.w[0] > 0 && d.w[0] < 1000 ? [d.w[0], str(d.w[1], 3)] : null;
+    return {
+      g: str(d.g, 8), n: str(d.n, 40), b: str(d.b, 50), s: str(d.s, 1), d: str(d.d, 8), w: w,
+      V: rows(d.V, 60, 4), D: rows(d.D, 60, 5), U: rows(d.U, 30, 4), M: rows(d.M, 30, 3)
+    };
+  }
+
+  // ── Estado de vacunas / desparasitaciones ──
+  // Se agrupa por nombre (o tipo) y se toma el último registro de cada grupo.
+  function analyze(list, keyIdx) {
+    var groups = {};
+    list.forEach(function (r, i) {
+      var k = (r[keyIdx] || r[0] || '').toLowerCase();
+      var dt = parse(r[1]);
+      var g = groups[k];
+      if (!g || (dt && (!g.dt || dt > g.dt))) groups[k] = { i: i, dt: dt, r: r };
+    });
+    var latest = {};   // índice de fila → estado
+    var worst = null, soonest = null;
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k], nx = parse(g.r[2]);
+      if (!nx) { latest[g.i] = { kind: 'plain' }; return; }
+      var diff = dayDiff(nx, now);
+      var st = diff < 0 ? { kind: 'bad', diff: diff, nx: nx, name: g.r[0] }
+             : diff <= 30 ? { kind: 'warn', diff: diff, nx: nx, name: g.r[0] }
+             : { kind: 'ok', diff: diff, nx: nx, name: g.r[0] };
+      latest[g.i] = st;
+      if (st.kind === 'bad' && (!worst || diff < worst.diff)) worst = st;
+      if (st.kind !== 'bad' && (!soonest || diff < soonest.diff)) soonest = st;
+    });
+    var summary;
+    if (!list.length) summary = { kind: 'none', title: 'Sin registros', text: 'No hay datos cargados' };
+    else if (worst) summary = { kind: 'bad', title: 'Refuerzo vencido', text: worst.name + ' · venció el ' + fmt(worst.nx) };
+    else if (soonest && soonest.kind === 'warn') summary = { kind: 'warn', title: 'Próximo refuerzo', text: soonest.name + ' · ' + fmt(soonest.nx) + (soonest.diff === 0 ? ' (hoy)' : ' (en ' + plural(soonest.diff, 'día', 'días') + ')') };
+    else if (soonest) summary = { kind: 'ok', title: 'Al día', text: 'Próxima: ' + soonest.name + ' · ' + fmt(soonest.nx) };
+    else summary = { kind: 'ok', title: 'Registradas', text: plural(list.length, 'dosis', 'dosis') };
+    return { latest: latest, summary: summary };
+  }
+
+  function pillFor(st) {
+    if (!st || st.kind === 'plain') return null;
+    var p = el('span', 'pill ' + st.kind);
+    var name = st.kind === 'ok' ? 'check' : st.kind === 'warn' ? 'clock' : 'alert';
+    p.appendChild(icon(name, 12));
+    var txt = st.kind === 'bad' ? 'Vencida ' + fmt(st.nx)
+            : st.kind === 'warn' ? (st.diff === 0 ? 'Vence hoy' : 'Vence en ' + plural(st.diff, 'día', 'días'))
+            : 'Hasta ' + fmt(st.nx);
+    p.appendChild(document.createTextNode(' ' + txt));
+    return p;
+  }
+
+  // ── Piezas de la pantalla ──
+  function tile(label, ic, s) {
+    var t = el('div', 'tile ' + s.kind);
+    var l = el('div', 'lbl'); l.appendChild(icon(ic, 14)); l.appendChild(document.createTextNode(label));
+    t.appendChild(l);
+    var st = el('div', 'st'); st.appendChild(icon(s.kind === 'ok' ? 'check' : s.kind === 'warn' ? 'clock' : s.kind === 'bad' ? 'alert' : 'info', 17));
+    st.appendChild(document.createTextNode(s.title));
+    t.appendChild(st);
+    t.appendChild(el('div', 'dt', s.text));
+    return t;
+  }
+  function section(title, ic, n) {
+    var c = el('section', 'card');
+    var h = el('h2'); h.appendChild(icon(ic, 18)); h.appendChild(document.createTextNode(title));
+    h.appendChild(el('span', 'count', String(n)));
+    c.appendChild(h);
+    return c;
+  }
+  function row(title, meta, pill, old) {
+    var li = el('li', 'row' + (old ? ' old' : ''));
+    var left = el('div');
+    left.appendChild(el('div', 'rt', title));
+    if (meta) left.appendChild(el('div', 'rm', meta));
+    li.appendChild(left);
+    if (pill) li.appendChild(pill);
+    return li;
+  }
+  function dateTxt(s) { var d = parse(s); return d ? fmt(d) : ''; }
+  function join(parts) { return parts.filter(Boolean).join(' · '); }
+
+  function render(d) {
+    app.textContent = '';
+    var birth = parse(d.d), gen = parse(d.g);
+
+    // Aviso si el pasaporte es viejo
+    if (gen) {
+      var old = dayDiff(now, gen);
+      if (old > 90) {
+        var sw = el('div', 'stale'); sw.appendChild(icon('alert', 16));
+        sw.appendChild(el('span', '', 'Este pasaporte se generó el ' + fmt(gen) + ' (hace ' + plural(old, 'día', 'días') + '). Puede estar desactualizado: pide al tutor un código nuevo.'));
+        app.appendChild(sw);
+      }
+    }
+
+    // Identidad
+    var hero = el('section', 'card hero');
+    var av = el('div', 'avatar'); av.appendChild(icon('paw', 34)); hero.appendChild(av);
+    hero.appendChild(el('h1', '', d.n || 'Mascota'));
+    var sexo = d.s === 'M' ? 'Macho' : d.s === 'H' ? 'Hembra' : '';
+    hero.appendChild(el('p', 'sub', join([d.b, sexo])));
+    var facts = el('div', 'facts');
+    function fact(k, v) { var f = el('span', 'fact'); f.appendChild(document.createTextNode(k + ' ')); f.appendChild(el('b', '', v)); facts.appendChild(f); }
+    if (birth) { fact('Nació', fmt(birth)); var a = age(birth); if (a) fact('Edad', a); }
+    if (d.w) fact('Peso', d.w[0] + ' ' + (d.w[1] || 'kg'));
+    if (facts.children.length) hero.appendChild(facts);
+    app.appendChild(hero);
+
+    // Resumen
+    var av1 = analyze(d.V, 0), de1 = analyze(d.D, 3);
+    var tiles = el('div', 'tiles');
+    tiles.appendChild(tile('Vacunas', 'syringe', av1.summary));
+    tiles.appendChild(tile('Desparasitación', 'bug', de1.summary));
+    app.appendChild(tiles);
+
+    // Vacunas
+    if (d.V.length) {
+      var cv = section('Vacunas', 'syringe', d.V.length), lv = el('ul', 'list');
+      d.V.forEach(function (r, i) {
+        var st = av1.latest[i];
+        lv.appendChild(row(r[0] || 'Vacuna', join([dateTxt(r[1]), r[3]]), pillFor(st), !st));
+      });
+      cv.appendChild(lv); app.appendChild(cv);
+    }
+    // Desparasitaciones
+    if (d.D.length) {
+      var cd = section('Desparasitaciones', 'bug', d.D.length), ld = el('ul', 'list');
+      d.D.forEach(function (r, i) {
+        var st = de1.latest[i];
+        ld.appendChild(row(r[0] || 'Desparasitación', join([dateTxt(r[1]), r[3], r[4]]), pillFor(st), !st));
+      });
+      cd.appendChild(ld); app.appendChild(cd);
+    }
+    // Visitas
+    if (d.U.length) {
+      var cu = section('Visitas al veterinario', 'hospital', d.U.length), lu = el('ul', 'list');
+      d.U.forEach(function (r) {
+        lu.appendChild(row(r[1] || 'Consulta', join([dateTxt(r[0]), r[2], r[3] ? 'Diagnóstico: ' + r[3] : '']), null, false));
+      });
+      cu.appendChild(lu); app.appendChild(cu);
+    }
+    // Medicación activa
+    if (d.M.length) {
+      var cm = section('Medicación actual', 'pill', d.M.length), lm = el('ul', 'list');
+      d.M.forEach(function (r) { lm.appendChild(row(r[0] || 'Medicamento', join([r[1], r[2]]), null, false)); });
+      cm.appendChild(lm); app.appendChild(cm);
+    }
+
+    // Aviso legal y acciones
+    var nt = el('section', 'card');
+    var p = el('p', 'note');
+    p.appendChild(icon('info', 14));
+    p.appendChild(document.createTextNode('Datos registrados por el tutor en PupCare' + (gen ? ' el ' + fmt(gen) : '') +
+      '. No están verificados por un veterinario ni sustituyen un certificado oficial. Los estados (vigente, por vencer, vencida) se calculan con la fecha de hoy.'));
+    nt.appendChild(p);
+    var b = el('button', 'btn', 'Imprimir o guardar como PDF');
+    b.type = 'button';
+    b.addEventListener('click', function () { window.print(); });
+    nt.appendChild(b);
+    app.appendChild(nt);
+
+    document.title = 'Pasaporte de ' + (d.n || 'mascota') + ' · PupCare';
+  }
+
+  function message(iconName, title, text) {
+    app.textContent = '';
+    var c = el('section', 'card msg');
+    var av = el('div', 'avatar'); av.appendChild(icon(iconName, 34)); c.appendChild(av);
+    c.appendChild(el('h1', '', title));
+    c.appendChild(el('p', '', text));
+    app.appendChild(c);
+  }
+
+  async function start() {
+    var hash = location.hash.replace(/^#/, '');
+    if (!hash) {
+      message('qr', 'Pasaporte digital', 'Este enlace no trae datos. Escanea el código QR del pasaporte desde la app PupCare para ver el carné de salud.');
+      return;
+    }
+    try {
+      render(clean(await decode(hash)));
+    } catch (e) {
+      var m = String(e && e.message);
+      if (m === 'sincompresion') message('alert', 'Navegador no compatible', 'Este pasaporte necesita un navegador actualizado (Chrome, Safari 16.4 o superior). Ábrelo con uno más reciente.');
+      else message('alert', 'No se pudo abrir el pasaporte', 'El enlace está incompleto o dañado. Pide al tutor que lo comparta de nuevo o que muestre el código QR otra vez.');
+    }
+  }
+  window.addEventListener('hashchange', start);
+  start();
+})();
+</script>
+</body>
+</html>

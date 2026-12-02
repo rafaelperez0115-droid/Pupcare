@@ -1,15 +1,15 @@
 // PupCare Control — Service Worker v7
 // Estrategia premium: responder desde el almacenamiento del dispositivo
 // AL INSTANTE, y actualizar en segundo plano para la próxima apertura.
-const CACHE_NAME = 'pupcare-v43';
+const CACHE_NAME = 'pupcare-v44';
 
 // Núcleo mínimo que se guarda desde la instalación
-const PRECACHE = ['./', './manifest.json', './legal.html'];
+const PRECACHE = ['./', './manifest.json', './legal.html', './passport.html'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE_NAME)
-      .then(c => c.addAll(PRECACHE).catch(() => {}))
+      .then(c => Promise.all(PRECACHE.map(u => c.add(u).catch(() => {}))))
       .then(() => self.skipWaiting())
   );
 });
