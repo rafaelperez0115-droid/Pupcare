@@ -9,7 +9,7 @@ const ExportData = {
   COLLECTIONS: [
     'vaccines', 'dewormings', 'vetVisits', 'medications', 'behaviorNotes',
     'activities', 'care', 'photos', 'tasks', 'weightHistory', 'heightHistory',
-    'expenses', 'growthAnalysis', 'feedingPlan', 'feedingLog',
+    'expenses', 'growthAnalysis', 'feedingPlan', 'feedingLog', 'diary',
   ],
 
   async export() {

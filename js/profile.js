@@ -103,6 +103,18 @@ const Profile = {
         </div>
       </div>
 
+      <!-- Diario y recuerdos -->
+      <div class="card exp-card" onclick="Diary.open()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Diary.open();}">
+        <div class="exp-card-row">
+          <span class="exp-card-icon">${Icon.badge('note','primary',22)}</span>
+          <div class="exp-card-info">
+            <div class="exp-card-title">Diario y recuerdos</div>
+            <div class="exp-card-sub">Hitos, anécdotas y fotos de ${sanitize(pet.name || 'tu mascota')}</div>
+          </div>
+          <span class="setting-arrow">›</span>
+        </div>
+      </div>
+
       <!-- Compartir / Descargar perfil -->
       <div class="card">
         <div class="petcard-row">

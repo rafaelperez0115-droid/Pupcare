@@ -31,6 +31,11 @@ const Calendar = {
 
   // ── Utilidades de fecha ──
   _iso(y, m, d) { return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'); },
+  // Las notas de las tareas se guardan ya escapadas (&amp;, &lt;, &gt;): se decodifican aquí
+  // para escaparlas una sola vez al dibujarlas y para que el .ics lleve el texto real.
+  _plain(s) {
+    return String(s == null ? '' : s).replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  },
   _ok(s) {   // AAAA-MM-DD y además un día que existe (rechaza 2026-13-45)
     if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
     const d = new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
@@ -85,7 +90,7 @@ const Calendar = {
 
     const PRIO = { alta: 'Prioridad alta', media: 'Prioridad media', baja: 'Prioridad baja' };
     data.tasks.forEach((r) => {
-      if (ok(r.dueDate)) ev.push({ iso: r.dueDate, kind: 'task', title: r.type || 'Tarea', sub: join([r.completed ? 'Completada' : PRIO[r.priority] || '', r.notes]), status: status(r.dueDate, !!r.completed), id: r.id, pending: !r.completed });
+      if (ok(r.dueDate)) ev.push({ iso: r.dueDate, kind: 'task', title: r.type || 'Tarea', sub: join([r.completed ? 'Completada' : PRIO[r.priority] || '', this._plain(r.notes)]), status: status(r.dueDate, !!r.completed), id: r.id, pending: !r.completed });
     });
 
     const order = { vaccine: 0, deworm: 1, visit: 2, med: 3, task: 4 };

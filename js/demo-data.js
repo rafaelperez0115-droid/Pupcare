@@ -168,6 +168,15 @@ async function seedDemoData(force = false) {
     { amount: 3200, category: 'Comida',       date: demoDate(-2),  note: 'Saco de alimento 15kg' },
   ];
 
+  // 14. Diario: algunos hitos y anécdotas (sin fotos propias; las del álbum ya se siembran abajo)
+  const diary = [
+    { date: demoDate(-110), title: 'Llegó a casa', text: 'Primer día en casa. Exploró todos los rincones y se durmió encima de mis zapatos.', mood: 'Feliz', milestone: 'Llegó a casa' },
+    { date: demoDate(-96), title: '', text: 'Primera visita al veterinario: se portó muy bien y le dieron una galletita.', mood: 'Asustado', milestone: 'Primera visita al veterinario' },
+    { date: demoDate(-72), title: 'Primer paseo', text: 'Caminamos por el parque. Todo le llamaba la atención, hasta las hojas.', mood: 'Juguetón', milestone: 'Primer paseo' },
+    { date: demoDate(-40), title: 'Aprendió a sentarse', text: 'A la tercera vez ya lo hacía solo cuando veía el premio.', mood: 'Feliz', milestone: 'Aprendió un truco' },
+    { date: demoDate(-9), title: 'Tarde de juegos', text: 'Persiguió la pelota hasta quedarse dormido en el sofá.', mood: 'Cansado', milestone: '' },
+  ];
+
   // Ejecutar toda la siembra en lote
   const now = firebase.firestore.FieldValue.serverTimestamp();
   const batch = db.batch();
@@ -184,6 +193,7 @@ async function seedDemoData(force = false) {
   heightHistory.forEach(h => batch.set(sub('heightHistory').doc(), h));
   expenses.forEach(e => batch.set(sub('expenses').doc(), { ...e, createdAt: now }));
   batch.set(sub('feedingPlan').doc('current'), feedingPlan);
+  diary.forEach(d => batch.set(sub('diary').doc(), { ...d, photoUrl: '', createdAt: now }));
 
   // Fotos del álbum: obtener Golden Retriever reales desde dog.ceo
   // (garantiza misma raza para que el análisis de crecimiento sea coherente)
@@ -238,7 +248,7 @@ async function resetDemoData() {
       // Borrar todas las mascotas del usuario demo y sus subcolecciones
       const pets = await db.collection('pets').where('ownerId','==',currentUser.uid).get();
       for (const petDoc of pets.docs) {
-        const subcols = ['vaccines','dewormings','vetVisits','medications','behaviorNotes','activities','tasks','care','photos','weightHistory','heightHistory','expenses','feedingPlan','feedingLog','growthAnalysis'];
+        const subcols = ['vaccines','dewormings','vetVisits','medications','behaviorNotes','activities','tasks','care','photos','weightHistory','heightHistory','expenses','feedingPlan','feedingLog','growthAnalysis','diary'];
         for (const col of subcols) {
           const items = await db.collection('pets').doc(petDoc.id).collection(col).get();
           if (!items.empty) {

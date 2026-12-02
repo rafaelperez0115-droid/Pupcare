@@ -79,6 +79,9 @@ const Home = {
         </div>
       </div>
 
+      <!-- 📖 Recuerdo del día / acceso al diario -->
+      <div id="memoryCard" class="home-section"></div>
+
       <!-- E. Evolución -->
       <div class="ui-card ui-card--elev evo-card" id="evolutionCard">
         <div class="evo-head">
@@ -146,6 +149,12 @@ const Home = {
     this.loadMonthlyStats();
     this.loadTasks();
     this.loadRecentActivity();
+    this.loadMemory();
+  },
+
+  // Recuerdo del día (lo dibuja diary.js; si ese módulo no cargó, la sección queda vacía)
+  loadMemory() {
+    if (typeof Diary !== 'undefined' && Diary.loadMemory) Diary.loadMemory();
   },
 
   // ── A. Hero: foto integrada al fondo con degradado ──
@@ -244,7 +253,7 @@ const Home = {
   refreshData() {
     if (typeof currentView === 'undefined' || currentView !== 'inicio') return;
     if (!PET_ID || !Profile.data) return;
-    ['vetVisits', 'medications', 'photos', 'activities'].forEach(c => invalidateCache(c));
+    ['vetVisits', 'medications', 'photos', 'activities', 'diary'].forEach(c => invalidateCache(c));
     this.updateHero();
     this.loadStats();
     this.loadInfoGrid();
@@ -253,6 +262,7 @@ const Home = {
     this.loadEvolution();
     this.loadMonthlyStats();
     this.loadHealthStatus();
+    this.loadMemory();
   },
 
   // Saltar a una pestaña concreta de Salud desde un indicador
