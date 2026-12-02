@@ -197,6 +197,26 @@ const Health = {
       </button></li>`;
   },
 
+  // Fila de historial reutilizable (Cuidados, Comida): fecha grande + textos + flecha
+  listRow({ date, title, sub, extra, badge, onclick }) {
+    const ok = this._okDate(date);
+    const dt = ok ? new Date(date + 'T00:00:00') : null;
+    return `
+      <li><button class="h2-row stagger-item" onclick="${onclick}">
+        <span class="h2-row-date">${dt ? `<b>${dt.getDate()}</b><span>${this.MESES[dt.getMonth()]}</span>` : '<b>—</b>'}</span>
+        <span class="h2-row-main">
+          <span class="h2-row-title">${title}</span>
+          ${sub ? `<span class="h2-row-sub">${sub}</span>` : ''}
+          ${extra ? `<span class="h2-row-extra">${extra}</span>` : ''}
+          ${badge ? `<span class="h2-row-badge is-${badge.tone}">${badge.text}</span>` : ''}
+        </span>
+        <span class="h2-row-go">${Icon.get('chevronRight', 18)}</span>
+      </button></li>`;
+  },
+  field(label, value, cls) {
+    return value ? `<div class="h2-field"><div class="h2-field-lab">${label}</div><div class="h2-field-val${cls ? ' ' + cls : ''}">${value}</div></div>` : '';
+  },
+
   // ── Detalle al tocar un registro: aquí viven Editar y Eliminar ──
   openDetail(i) {
     const r = this._rows[i];
@@ -478,43 +498,120 @@ const Health = {
 // 🍽️ Feeding — Comida
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 const Feeding = {
+  _plan: null,
+  _logs: [],
+  _editId: null,
+
   async render() {
+    removeFAB();
     document.getElementById('view-comida').innerHTML = `
-      <div class="sec-header">
-        <h2 class="sec-title">Alimentación</h2>
-        <button class="btn-primary btn-sm" onclick="Feeding.openPlan()">${Icon.get('settings',16)} Plan</button>
-      </div>
-      <div id="feedContent">${skeletonList(2)}</div>`;
-    addFAB(()=>this.openLog());
+      <div class="health2 feed2">
+        <div class="p2-title-row"><h2 class="p2-title">Alimentación</h2></div>
+        <div id="feedContent">${skeletonList(2)}</div>
+      </div>`;
     await this.load();
   },
 
   async load() {
-    const c=document.getElementById('feedContent');
-    if(!c) return;
+    const c = document.getElementById('feedContent');
+    if (!c) return;
     try {
-      const [planDoc,logSnap]=await Promise.all([cachedPlan(),subRef('feedingLog').orderBy('createdAt','desc').limit(30).get()]);
-      let html='';
-      if(planDoc.exists){
-        const p=planDoc.data();
-        html+=`<div class="plan-card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">${Icon.badge('bowl','primary',22)}<div><div style="font-weight:700;">${sanitize(p.foodType)}</div>${p.brand?`<div style="font-size:0.8rem;color:var(--text2);">${sanitize(p.brand)}</div>`:''}</div></div><div class="plan-grid"><div class="plan-item"><span>Cantidad</span>${sanitize(String(p.amount))} ${sanitize(String(p.unit||'g'))}</div><div class="plan-item"><span>Comidas/día</span>${sanitize(String(p.mealsPerDay))}</div>${p.schedule?.length?`<div class="plan-item" style="grid-column:1/-1"><span>Horarios</span>${sanitize(p.schedule.join(' · '))}</div>`:''}</div></div>`;
+      const [planDoc, logSnap] = await Promise.all([cachedPlan(), subRef('feedingLog').orderBy('createdAt','desc').limit(30).get()]);
+      let html = '';
+      this._plan = planDoc.exists ? planDoc.data() : null;
+      if (this._plan) {
+        const p = this._plan;
+        const unit = sanitize(String(p.unit || 'g'));
+        const comidas = parseInt(p.mealsPerDay, 10) || 1;
+        const total = (parseFloat(p.amount) || 0) * comidas;
+        const horas = Array.isArray(p.schedule) ? p.schedule : (p.schedule ? String(p.schedule).split(',') : []);
+        html += `
+          <section class="h2-sum">
+            <div class="h2-sum-top">
+              <span class="h2-sum-ic is-primary">${Icon.get('bowl', 24)}</span>
+              <div class="h2-sum-info">
+                <div class="h2-sum-title">${sanitize(p.foodType || 'Plan de alimentación')}</div>
+                ${p.brand ? `<div class="h2-sum-sub">${sanitize(p.brand)}</div>` : ''}
+              </div>
+            </div>
+            <div class="f2-stats">
+              <div><span>Al día</span><b>${total ? Units.fmt(total) : '—'} ${unit}</b></div>
+              <div><span>Comidas</span><b>${comidas}</b></div>
+              <div><span>Por comida</span><b>${p.amount ? sanitize(String(p.amount)) + ' ' + unit : '—'}</b></div>
+            </div>
+            ${horas.length ? `<div class="h2-chips f2-hours">${horas.map(h => `<span class="h2-chip">${Icon.get('clock', 13)} ${sanitize(String(h).trim())}</span>`).join('')}</div>` : ''}
+            <div class="h2-sum-actions">
+              <button class="btn-primary" onclick="Feeding.openLog()">${Icon.get('plus', 18)} Registrar comida</button>
+              <button class="h2-btn-soft" onclick="Feeding.openPlan()">${Icon.get('settings', 18)} Editar plan</button>
+            </div>
+          </section>`;
       } else {
-        html+=`<div class="card" style="text-align:center;padding:20px;"><p style="color:var(--text2);margin-bottom:12px;">Sin plan de alimentación</p><button class="btn-primary" onclick="Feeding.openPlan()">${Icon.get('settings',16)} Configurar Plan</button></div>`;
+        html += `
+          <section class="h2-sum">
+            <div class="h2-sum-top">
+              <span class="h2-sum-ic is-primary">${Icon.get('bowl', 24)}</span>
+              <div class="h2-sum-info">
+                <div class="h2-sum-title">Sin plan de alimentación</div>
+                <div class="h2-sum-sub">Anota qué come y cuánto al día para ver su rutina</div>
+              </div>
+            </div>
+            <div class="h2-sum-actions">
+              <button class="btn-primary" onclick="Feeding.openPlan()">${Icon.get('settings', 18)} Configurar plan</button>
+              <button class="h2-btn-soft" onclick="Feeding.openLog()">${Icon.get('plus', 18)} Registrar comida</button>
+            </div>
+          </section>`;
       }
-      html+=`<h3 style="font-size:0.85rem;font-weight:700;margin:14px 0 10px;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;">Historial</h3>`;
-      if(logSnap.empty){html+=Empty.html({icon:'bowl',title:'Aún no hay comidas registradas',text:'Anota lo que come para ver su rutina y detectar cambios de apetito.',cta:'Registrar comida',action:'Feeding.openLog()'});}
-      else{html+=logSnap.docs.map(doc=>{const d=doc.data();return`<div class="card stagger-item"><div class="card-row"><div class="card-icon">${d.ate!==false?Icon.badge('check','success',22):Icon.badge('close','danger',22)}</div><div class="card-info"><div class="card-title">${sanitize(d.foodType||'Comida')}</div><div class="card-sub">${formatDateRelative(d.date)}${d.amount?' · '+sanitize(String(d.amount))+' '+sanitize(String(d.unit||'g')):''}</div></div><button class="btn-delete" onclick="Feeding.delete('${Safe.id(doc.id)}')">${Icon.get('trash',17)}</button></div></div>`;}).join('');}
-      c.innerHTML=html;
-    } catch(e){c.innerHTML='<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar</p>';}
+      this._logs = logSnap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      if (!this._logs.length) {
+        html += Empty.html({ icon:'bowl', title:'Aún no hay comidas registradas', text:'Anota lo que come para ver su rutina y detectar cambios de apetito.', cta:'Registrar comida', action:'Feeding.openLog()' });
+      } else {
+        html += `<h3 class="h2-hist-title">Historial</h3><ul class="h2-list">${this._logs.map((d, i) => Health.listRow({
+          date: d.date,
+          title: sanitize(d.foodType || 'Comida'),
+          sub: d.amount ? sanitize(String(d.amount)) + ' ' + sanitize(String(d.unit || 'g')) : '',
+          badge: d.ate !== false ? { text: 'Comió todo', tone: 'ok' } : { text: 'No comió todo', tone: 'warning' },
+          onclick: `Feeding.openDetail(${i})`,
+        })).join('')}</ul>`;
+      }
+      c.innerHTML = html;
+    } catch(e) { c.innerHTML = '<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar</p>'; }
   },
 
-  openPlan(){openModal('Plan de Alimentación',`<div class="field"><label>Tipo de alimento</label><input type="text" id="fType" placeholder="Ej: Croquetas premium"></div><div class="field"><label>Marca</label><input type="text" id="fBrand" placeholder="Ej: Royal Canin"></div><div class="field-row"><div class="field"><label>Cantidad</label><input type="number" id="fAmount" placeholder="200" min="0"></div><div class="field"><label>Unidad</label><select id="fUnit"><option>g</option><option>ml</option><option>tazas</option></select></div></div><div class="field"><label>Comidas por día</label><input type="number" id="fMeals" value="2" min="1" max="6"></div><div class="field"><label>Horarios (separados por coma)</label><input type="text" id="fSched" placeholder="7:00 AM, 6:00 PM"></div><button class="btn-primary btn-full" onclick="Feeding.savePlan()" style="margin-bottom:16px;">${Icon.get('check',17)} Guardar Plan</button>`);},
+  openDetail(i) {
+    const d = this._logs[i];
+    if (!d) return;
+    const fields = Health.field('Fecha', Health._okDate(d.date) ? formatDate(d.date) : '') +
+      Health.field('Cantidad', d.amount ? sanitize(String(d.amount)) + ' ' + sanitize(String(d.unit || 'g')) : '') +
+      Health.field('¿Comió todo?', d.ate !== false ? 'Sí' : 'No', d.ate !== false ? 'is-success' : 'is-warning');
+    openModal(String(d.foodType || 'Comida').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'"), `
+      <div class="h2-detail">
+        <div class="h2-fields">${fields}</div>
+        <div class="h2-detail-actions">
+          <button class="btn-primary btn-full" onclick="Feeding.openLog(${i})">${Icon.get('edit', 18)} Editar</button>
+          <button class="h2-btn-danger" onclick="closeModal();Feeding.delete('${Safe.id(d.id)}')">${Icon.get('trash', 18)} Eliminar registro</button>
+        </div>
+      </div>`);
+  },
+
+  openPlan(){openModal('Plan de Alimentación',`<div class="field"><label>Tipo de alimento</label><input type="text" id="fType" placeholder="Ej: Croquetas premium"></div><div class="field"><label>Marca</label><input type="text" id="fBrand" placeholder="Ej: Royal Canin"></div><div class="field-row"><div class="field"><label>Cantidad por comida</label><input type="number" id="fAmount" placeholder="200" min="0"></div><div class="field"><label>Unidad</label><select id="fUnit"><option>g</option><option>ml</option><option>tazas</option></select></div></div><div class="field"><label>Comidas por día</label><input type="number" id="fMeals" value="2" min="1" max="6"></div><div class="field"><label>Horarios (separados por coma)</label><input type="text" id="fSched" placeholder="Ej: 8:00, 18:00"></div><button class="btn-primary btn-full" onclick="Feeding.savePlan()" style="margin-bottom:16px;">${Icon.get('check',17)} Guardar Plan</button>`);
+    // Con plan guardado: el formulario se abre con sus datos
+    const p = this._plan;
+    if (p) {
+      const dec = (x) => String(x == null ? '' : x).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
+      const set = (id, v) => { const el = document.getElementById(id); if (el && v != null && v !== '') el.value = v; };
+      set('fType', dec(p.foodType)); set('fBrand', dec(p.brand)); set('fAmount', p.amount || '');
+      set('fUnit', p.unit); set('fMeals', p.mealsPerDay);
+      set('fSched', Array.isArray(p.schedule) ? p.schedule.join(', ') : dec(p.schedule));
+    }
+  },
 
   async savePlan(){const type=document.getElementById('fType').value.trim();if(!type){markInvalid('fType','El tipo de alimento es requerido');return;}const s=document.getElementById('fSched').value;showLoading(true);try{await subRef('feedingPlan').doc('current').set({foodType:sanitize(type),brand:sanitize(document.getElementById('fBrand').value.trim()),amount:parseFloat(document.getElementById('fAmount').value)||0,unit:document.getElementById('fUnit').value,mealsPerDay:parseInt(document.getElementById('fMeals').value)||2,schedule:s?s.split(',').map(x=>x.trim()).filter(Boolean):[],updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});closeModal();showToast('Plan guardado','success');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}},
 
-  openLog(){openModal('Registrar Comida',`<div class="field"><label>Alimento</label><input type="text" id="flType" placeholder="Ej: Croquetas"></div><div class="field-row"><div class="field"><label>Cantidad</label><input type="number" id="flAmt" placeholder="200" min="0"></div><div class="field"><label>Unidad</label><select id="flUnit"><option>g</option><option>ml</option><option>tazas</option></select></div></div><div class="field"><label>Fecha</label><input type="date" id="flDate" value="${today()}"></div><div class="field"><label>¿Comió todo?</label><select id="flAte"><option value="true">Sí, comió todo</option><option value="false">No comió todo</option></select></div><button class="btn-primary btn-full" onclick="Feeding.saveLog()" style="margin-bottom:16px;">${Icon.get('check',17)} Registrar</button>`);},
+  openLog(idx){const d=(typeof idx==='number'&&this._logs[idx])||null;this._editId=d?d.id:null;openModal(d?'Editar comida':'Registrar Comida',`<div class="field"><label>Alimento</label><input type="text" id="flType" placeholder="Ej: Croquetas"></div><div class="field-row"><div class="field"><label>Cantidad</label><input type="number" id="flAmt" placeholder="200" min="0"></div><div class="field"><label>Unidad</label><select id="flUnit"><option>g</option><option>ml</option><option>tazas</option></select></div></div><div class="field"><label>Fecha</label><input type="date" id="flDate" value="${today()}"></div><div class="field"><label>¿Comió todo?</label><select id="flAte"><option value="true">Sí, comió todo</option><option value="false">No comió todo</option></select></div><button class="btn-primary btn-full" onclick="Feeding.saveLog()" style="margin-bottom:16px;">${Icon.get('check',17)} Registrar</button>`);
+    if (d) { const dec=(x)=>String(x==null?'':x).replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#0?39;/g,"'"); const set=(id,v)=>{const el=document.getElementById(id);if(el&&v!=null&&v!=='')el.value=v;}; set('flType',dec(d.foodType)); set('flAmt',d.amount); set('flUnit',d.unit); set('flDate',d.date); set('flAte',d.ate===false?'false':'true'); }
+  },
 
-  async saveLog(){showLoading(true);try{await subRef('feedingLog').add({foodType:sanitize(document.getElementById('flType').value.trim())||'Comida',amount:parseFloat(document.getElementById('flAmt').value)||null,unit:document.getElementById('flUnit').value,date:document.getElementById('flDate').value,ate:document.getElementById('flAte').value==='true',createdAt:firebase.firestore.FieldValue.serverTimestamp()});closeModal();showToast('Registrado','success');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}},
+  async saveLog(){showLoading(true);try{const data={foodType:sanitize(document.getElementById('flType').value.trim())||'Comida',amount:parseFloat(document.getElementById('flAmt').value)||null,unit:document.getElementById('flUnit').value,date:document.getElementById('flDate').value,ate:document.getElementById('flAte').value==='true'};if(this._editId){await subRef('feedingLog').doc(this._editId).update(data);this._editId=null;}else{data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await subRef('feedingLog').add(data);}closeModal();showToast('Registrado','success');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}},
 
   delete(id){showConfirm('¿Eliminar?','No se puede deshacer.',async()=>{showLoading(true);try{await subRef('feedingLog').doc(id).delete();showToast('Eliminado','info');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}});},
 };
@@ -524,24 +621,71 @@ const Feeding = {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 const Care = {
   TYPES:{'Baño':'droplet','Corte de uñas':'scissors','Cepillado':'brush','Limpieza de oídos':'ear','Limpieza dental':'tooth','Otro':'sparkles'},
+  _docs: [],
+  _editId: null,
 
   async render() {
-    document.getElementById('view-cuidados').innerHTML=`${wellnessSwitchHTML('cuidados')}<div class="sec-header"><h2 class="sec-title">Cuidados</h2></div><div id="careList">${skeletonList(3)}</div>`;
-    addFAB(()=>this.openForm());
+    removeFAB();
+    document.getElementById('view-cuidados').innerHTML = `<div class="health2">${wellnessSwitchHTML('cuidados')}<div id="careList">${skeletonList(3)}</div></div>`;
     await this.load();
   },
 
   async load() {
-    const c=document.getElementById('careList');if(!c)return;
-    try{const snap=await subRef('care').orderBy('createdAt','desc').limit(50).get();
-    if(snap.empty){c.innerHTML=Empty.html({icon:'droplet',title:'Sin registros de cuidado',text:'Baños, corte de uñas, cepillado y más, con su historial.',cta:'Registrar primer cuidado',action:'Care.openForm()'});return;}
-    c.innerHTML=snap.docs.map(doc=>{const d=doc.data();return`<div class="card stagger-item"><div class="card-row"><div class="card-icon">${Icon.badge(this.TYPES[d.type]||'sparkles','info',22)}</div><div class="card-info"><div class="card-title">${sanitize(d.type)}</div><div class="card-sub">${formatDateRelative(d.date)}${d.product?' · '+sanitize(d.product):''}</div></div><button class="btn-delete" onclick="Care.delete('${Safe.id(doc.id)}')">${Icon.get('trash',17)}</button></div>${d.notes?`<p class="card-note">${sanitize(d.notes)}</p>`:''}</div>`;}).join('');}
-    catch(e){c.innerHTML='<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar</p>';}
+    const c = document.getElementById('careList'); if (!c) return;
+    try {
+      const snap = await subRef('care').orderBy('createdAt','desc').limit(50).get();
+      if (snap.empty) { this._docs = []; c.innerHTML = Empty.html({icon:'droplet',title:'Sin registros de cuidado',text:'Baños, corte de uñas, cepillado y más, con su historial.',cta:'Registrar primer cuidado',action:'Care.openForm()'}); return; }
+      const docs = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      this._docs = docs;
+      // Lo último de cada tipo de cuidado (máx. 4), del más reciente al más viejo
+      const last = {};
+      docs.forEach(d => { if (d.type && Health._okDate(d.date) && (!last[d.type] || d.date > last[d.type].date)) last[d.type] = d; });
+      const tipos = Object.keys(last).sort((a, b) => last[b].date.localeCompare(last[a].date)).slice(0, 4);
+      const hace = (s) => (typeof Home !== 'undefined' && Home._haceCuanto) ? Home._haceCuanto(s) : formatDateRelative(s);
+      c.innerHTML = `
+        <section class="h2-sum">
+          ${tipos.length ? `<div class="c2-last">${tipos.map(t => `
+            <div class="c2-last-item">
+              <span class="c2-last-ic">${Icon.get(this.TYPES[t] || 'sparkles', 20)}</span>
+              <span class="c2-last-lab">${sanitize(t)}</span>
+              <b>${hace(last[t].date)}</b>
+            </div>`).join('')}</div>` : ''}
+          <div class="h2-sum-actions is-single">
+            <button class="btn-primary" onclick="Care.openForm()">${Icon.get('plus', 18)} Registrar cuidado</button>
+          </div>
+        </section>
+        <h3 class="h2-hist-title">Historial</h3>
+        <ul class="h2-list">${docs.map((d, i) => Health.listRow({
+          date: d.date, title: sanitize(d.type || 'Cuidado'),
+          sub: d.product ? sanitize(d.product) : '', extra: d.notes ? sanitize(d.notes) : '',
+          onclick: `Care.openDetail(${i})`,
+        })).join('')}</ul>`;
+    } catch(e) { c.innerHTML='<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar</p>'; }
   },
 
-  openForm(){openModal('Nuevo Cuidado',`<div class="field"><label>Tipo</label><select id="cType">${Object.keys(this.TYPES).map(t=>`<option value="${t}">${t}</option>`).join('')}</select></div><div class="field"><label>Fecha</label><input type="date" id="cDate" value="${today()}"></div><div class="field"><label>Producto (opcional)</label><input type="text" id="cProd" placeholder="Ej: Shampoo neutro"></div><div class="field"><label>Notas</label><textarea id="cNotes" placeholder="Observaciones..."></textarea></div><button class="btn-primary btn-full" onclick="Care.save()" style="margin-bottom:16px;">${Icon.get('check',17)} Guardar</button>`);},
+  openDetail(i) {
+    const d = this._docs[i];
+    if (!d) return;
+    const fields = Health.field('Fecha', Health._okDate(d.date) ? formatDate(d.date) : '') + Health.field('Producto', d.product ? sanitize(d.product) : '');
+    openModal(String(d.type || 'Cuidado'), `
+      <div class="h2-detail">
+        ${fields ? `<div class="h2-fields">${fields}</div>` : ''}
+        ${d.notes ? `<div class="h2-sec-lab">Notas</div><p class="h2-note">${sanitize(d.notes)}</p>` : ''}
+        <div class="h2-detail-actions">
+          <button class="btn-primary btn-full" onclick="Care.openForm(${i})">${Icon.get('edit', 18)} Editar</button>
+          <button class="h2-btn-danger" onclick="closeModal();Care.delete('${Safe.id(d.id)}')">${Icon.get('trash', 18)} Eliminar registro</button>
+        </div>
+      </div>`);
+  },
 
-  async save(){showLoading(true);try{await subRef('care').add({type:document.getElementById('cType').value,date:document.getElementById('cDate').value,product:sanitize(document.getElementById('cProd').value.trim()),notes:sanitize(document.getElementById('cNotes').value.trim()),createdAt:firebase.firestore.FieldValue.serverTimestamp()});closeModal();showToast('Registro guardado','success');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}},
+  openForm(idx){
+    const d = (typeof idx === 'number' && this._docs[idx]) || null;
+    this._editId = d ? d.id : null;
+    const v = (x) => Safe.attr(String(x == null ? '' : x).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'"));
+    openModal(d ? 'Editar cuidado' : 'Nuevo Cuidado',`<div class="field"><label>Tipo</label><select id="cType">${Object.keys(this.TYPES).map(t=>`<option value="${t}" ${d && d.type===t ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label>Fecha</label><input type="date" id="cDate" value="${Safe.attr((d && d.date) || today())}"></div><div class="field"><label>Producto (opcional)</label><input type="text" id="cProd" placeholder="Ej: Shampoo neutro" value="${d ? v(d.product) : ''}"></div><div class="field"><label>Notas</label><textarea id="cNotes" placeholder="Observaciones...">${d ? v(d.notes) : ''}</textarea></div><button class="btn-primary btn-full" onclick="Care.save()" style="margin-bottom:16px;">${Icon.get('check',17)} ${d ? 'Actualizar' : 'Guardar'}</button>`);
+  },
+
+  async save(){showLoading(true);try{const data={type:document.getElementById('cType').value,date:document.getElementById('cDate').value,product:sanitize(document.getElementById('cProd').value.trim()),notes:sanitize(document.getElementById('cNotes').value.trim())};if(this._editId){await subRef('care').doc(this._editId).update(data);this._editId=null;}else{data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await subRef('care').add(data);}closeModal();showToast('Registro guardado','success');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}},
 
   delete(id){showConfirm('¿Eliminar?','No se puede deshacer.',async()=>{showLoading(true);try{await subRef('care').doc(id).delete();showToast('Eliminado','info');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}});},
 };
@@ -554,19 +698,25 @@ const Album = {
   currentIndex: 0,
 
   async render() {
+    removeFAB();
     document.getElementById('view-album').innerHTML = `
-      <div class="sec-header">
-        <h2 class="sec-title">Álbum de ${sanitize(Profile.data?.name||'tu mascota')}</h2>
+      <div class="album2">
+        <div class="p2-title-row">
+          <div>
+            <h2 class="p2-title">Álbum de ${sanitize(Profile.data?.name||'tu mascota')}</h2>
+            <div class="p2-sub" id="albumCount"></div>
+          </div>
+          <button class="a2-add" onclick="document.getElementById('albumInput').click()" aria-label="Añadir foto">${Icon.get('plus', 22)}</button>
+        </div>
+        <div class="a2-tools" role="group" aria-label="Herramientas del álbum">
+          <button type="button" class="a2-tool" onclick="Album.openCompare()">${Icon.get('compare',16)} Comparar</button>
+          <button type="button" class="a2-tool" onclick="GrowthAI.showTimeline()">${Icon.get('timeline',16)} Línea de tiempo</button>
+          <button type="button" class="a2-tool" onclick="GrowthAI.showHistory()">${Icon.get('chart',16)} Análisis</button>
+        </div>
+        <input type="file" id="albumInput" accept="image/*" style="display:none" onchange="Album.handleUpload(event)">
+        <div id="albumGrid">${skeletonAlbum(9)}</div>
       </div>
-      <div class="album-tools" role="group" aria-label="Herramientas del álbum">
-        <button type="button" class="btn-compare" onclick="Album.openCompare()">${Icon.get('compare',16)} Comparar</button>
-        <button type="button" class="btn-compare" onclick="GrowthAI.showTimeline()">${Icon.get('timeline',16)} Línea de tiempo</button>
-        <button type="button" class="btn-compare" onclick="GrowthAI.showHistory()">${Icon.get('chart',16)} Análisis</button>
-      </div>
-      <input type="file" id="albumInput" accept="image/*" style="display:none" onchange="Album.handleUpload(event)">
-      <div id="albumGrid">${skeletonAlbum(9)}</div>
     `;
-    addFAB(() => document.getElementById('albumInput').click());
     await this.load();
   },
 
@@ -608,9 +758,9 @@ const Album = {
       c.innerHTML = sortedMonths
         .map(([month, photos]) => {
           const [y,m] = month.split('-');
-          const label = new Date(parseInt(y),parseInt(m)-1,1)
-            .toLocaleDateString('es-ES',{month:'long',year:'numeric'})
-            .toUpperCase();
+          const label0 = new Date(parseInt(y),parseInt(m)-1,1)
+            .toLocaleDateString('es-ES',{month:'long',year:'numeric'}).replace(' de ', ' ');
+          const label = label0.charAt(0).toUpperCase() + label0.slice(1);
 
           // Calcular el mes anterior
           const prevDate = new Date(parseInt(y), parseInt(m)-2, 1);
@@ -618,19 +768,20 @@ const Album = {
           const hasPreviousMonth = monthsWithPhotos.has(prevKey);
 
           return `
-            <div class="album-month-header">${label}</div>
-            <div class="album-grid">
+            <div class="album-month-header a2-month">
+              <span>${label} <small>${photos.length} foto${photos.length === 1 ? '' : 's'}</small></span>
+              ${hasPreviousMonth ? `<button class="a2-ai" onclick="GrowthAI.analyze('${Safe.id(month)}')">${Icon.get('sparkles',15)} Analizar con IA</button>` : ''}
+            </div>
+            <div class="album-grid${photos.length >= 3 ? ' a2-feature' : ''}">
               ${photos.map(p => `
                 <div class="album-item stagger-item" onclick="Album.openViewer(${p.idx})">
                   <img src="${Safe.url(thumbUrl(p.url, 400))}" alt="${Safe.attr(p.caption||'Foto')}" loading="lazy" decoding="async" onload="this.classList.add('img-loaded')">
                 </div>
               `).join('')}
-            </div>
-            ${hasPreviousMonth ? `
-            <button class="btn-growth-ai" onclick="GrowthAI.analyze('${Safe.id(month)}')">
-              ${Icon.get('sparkles',17)} Analizar crecimiento con IA
-            </button>` : ''}`;
+            </div>`;
         }).join('');
+      const cnt = document.getElementById('albumCount');
+      if (cnt) cnt.textContent = this.photos.length + ' foto' + (this.photos.length === 1 ? '' : 's') + (this.photos.length >= 60 ? ' recientes' : '');
     } catch(e) {
       c.innerHTML = '<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar</p>';
     }

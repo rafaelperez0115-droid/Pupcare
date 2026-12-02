@@ -16,152 +16,126 @@ const Profile = {
 
     const pet = this.data;
     view.innerHTML = `
-      <!-- Tarjeta principal -->
-      <div class="profile-hero">
+      <div class="profile2">
+      <!-- Foto, nombre y datos -->
+      <div class="profile-hero p2-hero">
         <div class="profile-photo-wrap">
           <img id="profilePhoto"
-            src="${Safe.url(pet.photoUrl) || 'assets/icons/paw.svg'}"
+            src="${pet.photoUrl ? Safe.url(optimizedUrl(pet.photoUrl, 400)) : 'assets/icons/paw.svg'}"
             alt="${Safe.attr(pet.name)}"
             class="profile-photo ${pet.photoUrl ? 'profile-photo-clickable' : ''}"
             onclick="Profile.viewPhoto()">
-          <button class="photo-edit-btn" onclick="Profile.changePhoto()" aria-label="Cambiar foto">${Icon.get('camera',14)}</button>
+          <button class="photo-edit-btn" onclick="Profile.changePhoto()" aria-label="Cambiar foto">${Icon.get('camera',16)}</button>
         </div>
         <h2 class="profile-name">${sanitize(pet.name)}</h2>
-        <p class="profile-breed">${sanitize(pet.breed || '')}</p>
-        ${pet.birthDate ? `<span class="profile-age">${Icon.get('cake',14)} ${calcAge(pet.birthDate)}</span>` : ''}
+        ${pet.breed ? `<p class="profile-breed">${sanitize(pet.breed)}</p>` : ''}
         <input type="file" id="photoInput" accept="image/*" style="display:none"
           onchange="Profile.handlePhotoChange(event)">
       </div>
 
-      <!-- Datos -->
-      <div class="card" style="margin-bottom:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-          <div style="font-weight:700;font-size:0.95rem;">Datos de ${sanitize(pet.name)}</div>
-          <button class="btn-primary btn-sm" onclick="Profile.openEdit()">${Icon.get('edit',15)} Editar</button>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-          <div>
-            <div style="font-size:0.74rem;color:var(--text2);margin-bottom:2px;">Raza</div>
-            <div style="font-weight:600;font-size:0.9rem;">${sanitize(pet.breed || '—')}</div>
-          </div>
-          <div>
-            <div style="font-size:0.74rem;color:var(--text2);margin-bottom:2px;">Sexo</div>
-            <div style="font-weight:600;font-size:0.9rem;">${sanitize(String(pet.sex || '—'))}</div>
-          </div>
-          <div>
-            <div style="font-size:0.74rem;color:var(--text2);margin-bottom:2px;">Nacimiento</div>
-            <div style="font-weight:600;font-size:0.9rem;">${pet.birthDate ? formatDate(pet.birthDate) : '—'}</div>
-          </div>
-          <div>
-            <div style="font-size:0.74rem;color:var(--text2);margin-bottom:2px;">Edad</div>
-            <div style="font-weight:600;font-size:0.9rem;">${pet.birthDate ? calcAge(pet.birthDate) : '—'}</div>
-          </div>
-        </div>
+      <div class="p2-facts">
+        <div><span>Edad</span><b>${pet.birthDate ? calcAge(pet.birthDate) : '—'}</b></div>
+        <div><span>Sexo</span><b>${sanitize(String(pet.sex || '—'))}</b></div>
+        <div><span>Nacimiento</span><b>${pet.birthDate ? formatDate(pet.birthDate) : '—'}</b></div>
       </div>
+      <button class="p2-edit" onclick="Profile.openEdit()">${Icon.get('edit',16)} Editar datos</button>
 
-      <!-- Sección de Medidas: Peso y Altura -->
-      <div class="card weight-section">
-        <div class="measure-grid">
-          <div class="measure-box">
-            <div class="weight-current-label">Peso actual</div>
-            <div class="weight-current-val">
-              ${pet.currentWeight ? sanitize(String(pet.currentWeight)) + ' ' + sanitize(String(pet.weightUnit || 'kg')) : '—'}
-            </div>
+      <!-- Medidas -->
+      <section class="p2-sec">
+        <h3 class="p2-sec-title">Medidas</h3>
+        <div class="p2-measures">
+          <div class="p2-measure">
+            <span class="p2-m-lab">Peso</span>
+            <span class="p2-m-val">${pet.currentWeight ? sanitize(String(pet.currentWeight)) + ' <small>' + sanitize(String(pet.weightUnit || 'kg')) + '</small>' : '—'}</span>
             ${this.equivHTML('weight', pet)}
-            <div class="measure-actions">
-              <button class="btn-primary btn-sm" onclick="Profile.openWeight()">+ Registrar</button>
-              <button class="btn-outline btn-sm" onclick="Profile.showWeightChart()" aria-label="Ver historial de peso">${Icon.get('chart',16)}</button>
+            <div class="p2-m-actions">
+              <button class="p2-m-btn" onclick="Profile.openWeight()">${Icon.get('plus',16)} Registrar</button>
+              <button class="p2-m-ic" onclick="Profile.showWeightChart()" aria-label="Ver historial de peso">${Icon.get('chart',17)}</button>
             </div>
           </div>
-          <div class="measure-box">
-            <div class="weight-current-label">Altura actual</div>
-            <div class="weight-current-val">
-              ${pet.currentHeight ? sanitize(String(pet.currentHeight)) + ' ' + sanitize(String(pet.heightUnit || 'cm')) : '—'}
-            </div>
+          <div class="p2-measure">
+            <span class="p2-m-lab">Altura</span>
+            <span class="p2-m-val">${pet.currentHeight ? sanitize(String(pet.currentHeight)) + ' <small>' + sanitize(String(pet.heightUnit || 'cm')) + '</small>' : '—'}</span>
             ${this.equivHTML('height', pet)}
-            <div class="measure-actions">
-              <button class="btn-primary btn-sm" onclick="Profile.openHeight()">+ Registrar</button>
-              <button class="btn-outline btn-sm" onclick="Profile.showHeightChart()" aria-label="Ver historial de altura">${Icon.get('chart',16)}</button>
+            <div class="p2-m-actions">
+              <button class="p2-m-btn" onclick="Profile.openHeight()">${Icon.get('plus',16)} Registrar</button>
+              <button class="p2-m-ic" onclick="Profile.showHeightChart()" aria-label="Ver historial de altura">${Icon.get('chart',17)}</button>
             </div>
           </div>
         </div>
-        <!-- Mini gráfico de peso -->
-        <div id="miniChart"></div>
+        <div id="miniChart" class="p2-chart"></div>
         ${this.adultWeightHTML(pet)}
-      </div>
+      </section>
 
-      <!-- Gastos -->
-      <!-- Pasaporte digital -->
-      <div class="card exp-card passport-card" onclick="Passport.open()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Passport.open();}">
-        <div class="exp-card-row">
-          <span class="exp-card-icon">${Icon.badge('qr','primary',22)}</span>
-          <div class="exp-card-info">
-            <div class="exp-card-title">Pasaporte digital</div>
-            <div class="exp-card-sub">Carné de salud con código QR para el veterinario</div>
+      <!-- Documentos y herramientas -->
+      <section class="p2-sec">
+        <h3 class="p2-sec-title">Documentos y herramientas</h3>
+        <div class="p2-group">
+          <div class="card exp-card passport-card" onclick="Passport.open()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Passport.open();}">
+            <div class="exp-card-row">
+              <span class="exp-card-icon">${Icon.badge('qr','primary',22)}</span>
+              <div class="exp-card-info">
+                <div class="exp-card-title">Pasaporte digital</div>
+                <div class="exp-card-sub">Carné de salud con código QR para el veterinario</div>
+              </div>
+              <span class="setting-arrow">›</span>
+            </div>
           </div>
-          <span class="setting-arrow">›</span>
-        </div>
-      </div>
-
-      <!-- Diario y recuerdos -->
-      <div class="card exp-card" onclick="Diary.open()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Diary.open();}">
-        <div class="exp-card-row">
-          <span class="exp-card-icon">${Icon.badge('note','primary',22)}</span>
-          <div class="exp-card-info">
-            <div class="exp-card-title">Diario y recuerdos</div>
-            <div class="exp-card-sub">Hitos, anécdotas y fotos de ${sanitize(pet.name || 'tu mascota')}</div>
+          <div class="card exp-card" onclick="Diary.open()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Diary.open();}">
+            <div class="exp-card-row">
+              <span class="exp-card-icon">${Icon.badge('note','primary',22)}</span>
+              <div class="exp-card-info">
+                <div class="exp-card-title">Diario y recuerdos</div>
+                <div class="exp-card-sub">Hitos, anécdotas y fotos de ${sanitize(pet.name || 'tu mascota')}</div>
+              </div>
+              <span class="setting-arrow">›</span>
+            </div>
           </div>
-          <span class="setting-arrow">›</span>
-        </div>
-      </div>
-
-      <!-- Asistente IA -->
-      <div class="card exp-card" onclick="Assistant.open()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Assistant.open();}">
-        <div class="exp-card-row">
-          <span class="exp-card-icon">${Icon.badge('sparkles','primary',22)}</span>
-          <div class="exp-card-info">
-            <div class="exp-card-title">Asistente IA</div>
-            <div class="exp-card-sub">Pregunta sobre la salud y el cuidado de ${sanitize(pet.name || 'tu mascota')}</div>
+          <div class="card exp-card" onclick="Assistant.open()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Assistant.open();}">
+            <div class="exp-card-row">
+              <span class="exp-card-icon">${Icon.badge('sparkles','primary',22)}</span>
+              <div class="exp-card-info">
+                <div class="exp-card-title">Asistente IA</div>
+                <div class="exp-card-sub">Pregunta sobre la salud y el cuidado de ${sanitize(pet.name || 'tu mascota')}</div>
+              </div>
+              <span class="setting-arrow">›</span>
+            </div>
           </div>
-          <span class="setting-arrow">›</span>
+          ${typeof Family !== 'undefined' ? Family.cardHTML(pet) : ''}
+          <div class="card exp-card" onclick="Expenses.open()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Expenses.open();}">
+            <div class="exp-card-row">
+              <span class="exp-card-icon">${Icon.badge('wallet','primary',22)}</span>
+              <div class="exp-card-info">
+                <div class="exp-card-title">Gastos</div>
+                <div class="exp-card-sub">Lo invertido en ${sanitize(pet.name || 'tu mascota')}</div>
+              </div>
+              <span class="setting-arrow">›</span>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Familia (acceso familiar) -->
-      ${typeof Family !== 'undefined' ? Family.cardHTML(pet) : ''}
-
-      <!-- Compartir / Descargar perfil -->
-      <div class="card">
+      <!-- Compartir -->
+      <section class="p2-sec">
+        <h3 class="p2-sec-title">Compartir</h3>
         <div class="petcard-row">
-          <button class="btn-primary petcard-btn" onclick="PetCard.share()">
-            ${Icon.get('share',16)} Compartir perfil
-          </button>
-          <button class="btn-outline petcard-btn" onclick="PetCard.download()">
-            ${Icon.get('download',16)} Descargar
-          </button>
+          <button class="btn-primary petcard-btn" onclick="PetCard.share()">${Icon.get('share',16)} Compartir perfil</button>
+          <button class="h2-btn-soft petcard-btn" onclick="PetCard.download()">${Icon.get('download',16)} Descargar</button>
         </div>
         <p class="petcard-hint">Tarjeta con foto, datos y estado de salud — ideal para el veterinario o cuidador.</p>
-      </div>
+      </section>
 
-      <!-- Gastos -->
-      <div class="card exp-card" onclick="Expenses.open()" role="button" tabindex="0">
-        <div class="exp-card-row">
-          <span class="exp-card-icon">${Icon.badge('wallet','primary',22)}</span>
-          <div class="exp-card-info">
-            <div class="exp-card-title">Gastos</div>
-            <div class="exp-card-sub">Lo invertido en ${sanitize(pet.name || 'tu mascota')}</div>
-          </div>
-          <span class="setting-arrow">›</span>
+      <!-- Mascotas -->
+      <section class="p2-sec">
+        <h3 class="p2-sec-title">Mascotas</h3>
+        <div class="p2-group">
+          <button class="p2-row" onclick="openPetSelector()">${Icon.get('paw',19)}<span>Cambiar de mascota</span>${Icon.get('chevronRight',17)}</button>
+          <button class="p2-row" onclick="addNewPet()">${Icon.get('plus',19)}<span>Agregar otra mascota</span>${Icon.get('chevronRight',17)}</button>
         </div>
-      </div>
-
-      <!-- Gestión de mascotas -->
-      <div class="card" style="display:flex;flex-direction:column;gap:10px;">
-        <button class="btn-outline btn-full" onclick="openPetSelector()">${Icon.get('paw',17)} Cambiar de mascota</button>
-        <button class="btn-outline btn-full" onclick="addNewPet()">${Icon.get('plus',17)} Agregar otra mascota</button>
         ${(typeof Family === 'undefined' || Family.isOwner(pet))
-          ? `<button class="btn-outline btn-full" style="color:var(--danger);border-color:var(--danger);" onclick="Profile.deletePet()">${Icon.get('trash',17)} Eliminar esta mascota</button>`
-          : `<button class="btn-outline btn-full" style="color:var(--danger);border-color:var(--danger);" onclick="Family.leave()">${Icon.get('logout',17)} Salir de esta mascota</button>`}
+          ? `<button class="h2-btn-danger p2-danger" onclick="Profile.deletePet()">${Icon.get('trash',17)} Eliminar esta mascota</button>`
+          : `<button class="h2-btn-danger p2-danger" onclick="Family.leave()">${Icon.get('logout',17)} Salir de esta mascota</button>`}
+      </section>
       </div>
     `;
 
