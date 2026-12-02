@@ -25,14 +25,14 @@ const Home = {
     view.innerHTML = `
       ${esDemo ? `
         <div class="demo-notice stagger-item">
-          <div class="demo-notice-head">🎮 Estás en el modo de prueba</div>
+          <div class="demo-notice-head">${Icon.get('info',17)} Estás en el modo de prueba</div>
           <p class="demo-notice-text">
             Los datos que ves son <strong>de ejemplo</strong> y se comparten entre
             todos los visitantes de la demo — no son un error. Explora libremente:
             nada de lo que hagas aquí afecta a nadie.
           </p>
           <button class="btn-primary btn-sm demo-notice-btn" onclick="logout()">
-            ✨ Crear mi cuenta y registrar mi mascota
+            ${Icon.get('sparkles',16)} Crear mi cuenta y registrar mi mascota
           </button>
         </div>` : ''}
 
@@ -59,6 +59,7 @@ const Home = {
       <div class="home-section" id="upcomingSection">
         <div class="home-sec-header">
           <div class="home-sec-title">Próximos eventos</div>
+          <button class="btn-add is-soft" onclick="Calendar.open()">${Icon.get('calendar',14)} Calendario</button>
         </div>
         <div id="upcomingList">${skeletonList(2)}</div>
       </div>
@@ -72,7 +73,7 @@ const Home = {
         <div id="tasksList">${skeletonList(2)}</div>
         <div id="completedSection" style="margin-top:12px;">
           <button class="btn-completed-toggle" id="completedToggleBtn" onclick="Home.toggleCompleted()">
-            📋 Ver historial de tareas completadas
+            ${Icon.get('clipboard',16)} Ver historial de tareas completadas
           </button>
           <div id="completedList" style="display:none;margin-top:10px;"></div>
         </div>
@@ -116,10 +117,10 @@ const Home = {
           <span style="font-size:0.74rem;color:var(--text2);font-weight:600;">${monthName}</span>
         </div>
         <div class="monthly-grid" id="monthlyStats">
-          <div class="monthly-card"><div class="monthly-icon">⏳</div><div class="monthly-info"><div class="monthly-num">—</div><div class="monthly-label">Cargando</div></div></div>
+          <div class="monthly-card"><div class="monthly-icon">${Icon.badge('clock','primary',20)}</div><div class="monthly-info"><div class="monthly-num">—</div><div class="monthly-label">Cargando</div></div></div>
         </div>
         <button class="btn-annual-stats" onclick="Home.showAnnualStats()">
-          📊 Ver resumen anual
+          ${Icon.get('chart',17)} Ver resumen anual
         </button>
       </div>
 
@@ -282,32 +283,32 @@ const Home = {
     view.innerHTML = `
       <div class="welcome-screen">
         <div class="welcome-hero">
-          <span class="welcome-logo">🐾</span>
+          <span class="welcome-logo">${Icon.get('paw',46)}</span>
           <h2>¡Bienvenido a PupCare!</h2>
           <p>Tu centro de control para el cuidado de tu mascota.<br>Sigue estos pasos para comenzar:</p>
         </div>
         <p class="welcome-steps-title">Pasos para empezar</p>
         <div class="welcome-step ${step1Done?'done':''}" onclick="navigate('perfil')">
-          <div class="step-num">${step1Done?'✓':'1'}</div>
-          <div class="step-icon">🐶</div>
+          <div class="step-num">${step1Done?Icon.get('check',15):'1'}</div>
+          <div class="step-icon">${Icon.badge('paw','primary',22)}</div>
           <div class="step-body"><div class="step-title">Crea el perfil de tu mascota</div><div class="step-desc">Nombre, raza, fecha de nacimiento y peso actual</div></div>
-          <div class="${step1Done?'step-status done-label':'step-chevron'}">${step1Done?'✅':'›'}</div>
+          <div class="${step1Done?'step-status done-label':'step-chevron'}">${step1Done?Icon.get('check',18):Icon.get('chevronRight',18)}</div>
         </div>
         <div class="welcome-step ${step2Done?'done':step1Done?'':'disabled'}" onclick="${step1Done?"navigate('salud')":""}">
-          <div class="step-num">${step2Done?'✓':'2'}</div>
-          <div class="step-icon">💉</div>
+          <div class="step-num">${step2Done?Icon.get('check',15):'2'}</div>
+          <div class="step-icon">${Icon.badge('syringe','primary',22)}</div>
           <div class="step-body"><div class="step-title">Registra las vacunas</div><div class="step-desc">Mantén el historial de salud al día con fechas y próximas dosis</div></div>
-          <div class="${step2Done?'step-status done-label':'step-chevron'}">${step2Done?'✅':'›'}</div>
+          <div class="${step2Done?'step-status done-label':'step-chevron'}">${step2Done?Icon.get('check',18):Icon.get('chevronRight',18)}</div>
         </div>
         <div class="welcome-step ${step3Done?'done':step1Done?'':'disabled'}" onclick="${step1Done?"navigate('comida')":""}">
-          <div class="step-num">${step3Done?'✓':'3'}</div>
-          <div class="step-icon">🍽️</div>
+          <div class="step-num">${step3Done?Icon.get('check',15):'3'}</div>
+          <div class="step-icon">${Icon.badge('bowl','primary',22)}</div>
           <div class="step-body"><div class="step-title">Configura la alimentación</div><div class="step-desc">Tipo de alimento, cantidad y horarios de comida diarios</div></div>
-          <div class="${step3Done?'step-status done-label':'step-chevron'}">${step3Done?'✅':'›'}</div>
+          <div class="${step3Done?'step-status done-label':'step-chevron'}">${step3Done?Icon.get('check',18):Icon.get('chevronRight',18)}</div>
         </div>
         ${step1Done&&step2Done&&step3Done?`
           <div style="text-align:center;margin-top:20px;padding:20px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:var(--radius-sm);">
-            <div style="font-size:2rem;margin-bottom:8px;">🎉</div>
+            <div style="margin-bottom:8px;">${Icon.badge('sparkles','success',28)}</div>
             <div style="font-weight:700;color:var(--secondary);">¡Todo listo!</div>
             <div style="font-size:0.84rem;color:var(--text2);margin-top:4px;">Tu perfil está completo. Explora todas las secciones.</div>
           </div>`:''}
@@ -325,31 +326,33 @@ const Home = {
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   WEATHER_KEY: 'pupcare_weather',
   WEATHER_OFF: 'pupcare_weather_off',
+  // Tipo de tarea → ícono SVG (Icon.get). Los nombres de tipo se guardan tal cual en Firestore.
+  TASK_ICONS: { 'Baño':'droplet', 'Vacuna':'syringe', 'Desparasitación':'bug', 'Veterinario':'hospital', 'Corte de uñas':'scissors', 'Cepillado':'brush', 'Medicamento':'pill', 'Otro':'clipboard' },
   WEATHER_TTL: 30 * 60 * 1000,   // no refrescar más de 1 vez cada 30 min
   _weatherSynced: false,          // 1 sincronización automática por sesión
 
   WMO: {
-    0:  { icon:'☀️',  desc:'Cielo despejado' },
-    1:  { icon:'🌤️', desc:'Mayormente despejado' },
-    2:  { icon:'⛅',  desc:'Parcialmente nublado' },
-    3:  { icon:'☁️',  desc:'Nublado' },
-    45: { icon:'🌫️', desc:'Niebla' },
-    48: { icon:'🌫️', desc:'Niebla helada' },
-    51: { icon:'🌦️', desc:'Llovizna ligera' },
-    53: { icon:'🌦️', desc:'Llovizna moderada' },
-    55: { icon:'🌧️', desc:'Llovizna intensa' },
-    61: { icon:'🌧️', desc:'Lluvia ligera' },
-    63: { icon:'🌧️', desc:'Lluvia moderada' },
-    65: { icon:'🌧️', desc:'Lluvia intensa' },
-    71: { icon:'❄️',  desc:'Nieve ligera' },
-    73: { icon:'❄️',  desc:'Nieve moderada' },
-    75: { icon:'❄️',  desc:'Nieve intensa' },
-    80: { icon:'🌦️', desc:'Chubascos ligeros' },
-    81: { icon:'🌧️', desc:'Chubascos moderados' },
-    82: { icon:'⛈️',  desc:'Chubascos intensos' },
-    95: { icon:'⛈️',  desc:'Tormenta eléctrica' },
-    96: { icon:'⛈️',  desc:'Tormenta con granizo' },
-    99: { icon:'⛈️',  desc:'Tormenta con granizo fuerte' },
+    0:  { icon:'sun',  desc:'Cielo despejado' },
+    1:  { icon:'cloudSun', desc:'Mayormente despejado' },
+    2:  { icon:'cloudSun',  desc:'Parcialmente nublado' },
+    3:  { icon:'cloud',  desc:'Nublado' },
+    45: { icon:'fog', desc:'Niebla' },
+    48: { icon:'fog', desc:'Niebla helada' },
+    51: { icon:'cloudRain', desc:'Llovizna ligera' },
+    53: { icon:'cloudRain', desc:'Llovizna moderada' },
+    55: { icon:'cloudRain', desc:'Llovizna intensa' },
+    61: { icon:'cloudRain', desc:'Lluvia ligera' },
+    63: { icon:'cloudRain', desc:'Lluvia moderada' },
+    65: { icon:'cloudRain', desc:'Lluvia intensa' },
+    71: { icon:'cloudSnow',  desc:'Nieve ligera' },
+    73: { icon:'cloudSnow',  desc:'Nieve moderada' },
+    75: { icon:'cloudSnow',  desc:'Nieve intensa' },
+    80: { icon:'cloudRain', desc:'Chubascos ligeros' },
+    81: { icon:'cloudRain', desc:'Chubascos moderados' },
+    82: { icon:'cloudLightning',  desc:'Chubascos intensos' },
+    95: { icon:'cloudLightning',  desc:'Tormenta eléctrica' },
+    96: { icon:'cloudLightning',  desc:'Tormenta con granizo' },
+    99: { icon:'cloudLightning',  desc:'Tormenta con granizo fuerte' },
   },
 
   // Contenido interno de la tarjeta a partir de datos guardados
@@ -358,20 +361,20 @@ const Home = {
     const wInfo = this.WMO[code] || this.WMO[0];
 
     let tip = '';
-    if (code === 0 || code === 1)      tip = `¡Perfecto para un paseo con ${petName}! 🐾`;
-    else if (code <= 3)                tip = `Buen día para salir con ${petName} 🌤️`;
-    else if (code <= 48)               tip = `Paseo tranquilo, cuida la visibilidad 🌫️`;
-    else if (code <= 67)               tip = `Mejor quedarse en casa hoy 🏠`;
-    else if (code <= 77)               tip = `¡Mucho frío! Mantén a ${petName} abrigado ❄️`;
-    else if (code >= 95)               tip = `No es seguro salir con ${petName} ⛈️`;
-    else                               tip = `Revisa el clima antes de salir 🐾`;
+    if (code === 0 || code === 1)      tip = `¡Perfecto para un paseo con ${petName}!`;
+    else if (code <= 3)                tip = `Buen día para salir con ${petName}`;
+    else if (code <= 48)               tip = `Paseo tranquilo, cuida la visibilidad`;
+    else if (code <= 67)               tip = `Mejor quedarse en casa hoy`;
+    else if (code <= 77)               tip = `¡Mucho frío! Mantén a ${petName} abrigado`;
+    else if (code >= 95)               tip = `No es seguro salir con ${petName}`;
+    else                               tip = `Revisa el clima antes de salir`;
 
     if (isNight && !tip.includes('casa') && !tip.includes('seguro')) {
-      tip = `Buenas noches 🌙 Mañana revisa el clima para ${petName}`;
+      tip = `Buenas noches. Mañana revisa el clima para ${petName}`;
     }
 
     return `
-      <div class="weather-icon">${isNight && (code===0||code===1) ? '🌙' : wInfo.icon}</div>
+      <div class="weather-icon">${Icon.get(isNight && (code===0||code===1) ? 'moon' : wInfo.icon, 40)}</div>
       <div class="weather-info">
         <div class="weather-temp">${temp}°C</div>
         <div class="weather-desc">${wInfo.desc}</div>
@@ -404,7 +407,7 @@ const Home = {
     return `
       <div id="weatherWidget" class="weather-card weather-activate" role="button" tabindex="0"
         onclick="Home.refreshWeather()">
-        <div class="weather-icon">📍</div>
+        <div class="weather-icon">${Icon.get('pin',34)}</div>
         <div class="weather-info">
           <div class="weather-desc">Clima para los paseos</div>
           <div class="weather-tip">Toca para activarlo con tu ubicación</div>
@@ -466,7 +469,7 @@ const Home = {
               w.onclick = () => Home.refreshWeather();
               w.title = 'Toca para actualizar';
             }
-            if (interactive) showToast('🌤️ Clima actualizado', 'success');
+            if (interactive) showToast('Clima actualizado', 'success');
           } catch(e) {
             if (interactive) showToast('No se pudo obtener el clima', 'error');
           }
@@ -678,7 +681,7 @@ const Home = {
         weight: w, unit: pet.weightUnit || 'kg', date: today(),
         recordedAt: firebase.firestore.FieldValue.serverTimestamp(),
       });
-      showToast('✅ Peso añadido al historial', 'success');
+      showToast('Peso añadido al historial', 'success');
       await this.loadEvolution();
     } catch (e) { showToast('No se pudo añadir el peso', 'error'); }
     finally { showLoading(false); }
@@ -765,7 +768,7 @@ const Home = {
         const daysToBday = Math.ceil((nextMonthDay - now)/86400000);
         if (daysToBday >= 0 && daysToBday <= 15) {
           messages.push({
-            icon:'🎂',
+            icon:'cake',
             text: daysToBday===0 ? `¡Hoy ${pet.name} cumple ${months+1} meses!` : `${pet.name} cumplirá ${months+1} meses en ${daysToBday} día${daysToBday!==1?'s':''}`,
             type:'birthday'
           });
@@ -779,7 +782,7 @@ const Home = {
       if (nextVax) {
         const daysToVax = Math.ceil((nextVax-now)/86400000);
         if (daysToVax <= 30) {
-          messages.push({ icon:'💉', text:`La próxima vacuna es en ${daysToVax} día${daysToVax!==1?'s':''}`, type:'vaccine' });
+          messages.push({ icon:'syringe', text:`La próxima vacuna es en ${daysToVax} día${daysToVax!==1?'s':''}`, type:'vaccine' });
         }
       }
 
@@ -789,7 +792,7 @@ const Home = {
         const lastAct = new Date(actSnap.docs[0].data().date + 'T00:00:00');
         const daysSince = Math.floor((now-lastAct)/86400000);
         if (daysSince >= 3) {
-          messages.push({ icon:'🏃', text:`Hace ${daysSince} días que no registras una actividad`, type:'reminder' });
+          messages.push({ icon:'activity', text:`Hace ${daysSince} días que no registras una actividad`, type:'reminder' });
         }
       }
 
@@ -797,7 +800,7 @@ const Home = {
 
       cont.innerHTML = messages.slice(0,3).map(m => `
         <div class="smart-msg smart-msg-${m.type} stagger-item">
-          <span class="smart-msg-icon">${m.icon}</span>
+          <span class="smart-msg-icon">${Icon.badge(m.icon, m.type==='birthday'?'primary':m.type==='vaccine'?'info':'warning', 18)}</span>
           <span class="smart-msg-text">${sanitize(m.text)}</span>
         </div>`).join('');
     } catch(e) {
@@ -867,18 +870,18 @@ const Home = {
 
       // Determinar estado general
       const statuses = [vacStatus, dewStatus];
-      let overall, emoji, color, message;
+      let overall, statusIcon, color, message;
       if (statuses.includes('alert')) {
-        overall='Requiere atención'; emoji='⚠️'; color='var(--danger)';
+        overall='Requiere atención'; statusIcon='alert'; color='var(--danger)';
         message='Hay pendientes de salud importantes';
       } else if (statuses.includes('soon')) {
-        overall='Atención pronto'; emoji='🟠'; color='var(--warning)';
+        overall='Atención pronto'; statusIcon='clock'; color='var(--warning)';
         message='Tienes eventos de salud próximos';
       } else if (statuses.every(s => s === 'none')) {
-        overall='Sin datos'; emoji='📋'; color='var(--text2)';
+        overall='Sin datos'; statusIcon='clipboard'; color='var(--text2)';
         message='Registra vacunas y desparasitación';
       } else {
-        overall='Saludable'; emoji='🟢'; color='var(--secondary)';
+        overall='Saludable'; statusIcon='shield'; color='var(--secondary)';
         message=`${Profile.data?.name || 'Tu mascota'} está al día`;
       }
 
@@ -912,7 +915,7 @@ const Home = {
             </div>
           </div>
           <div class="health-status-info">
-            <div class="health-status-title" style="color:${color};">${emoji} ${overall}</div>
+            <div class="health-status-title" style="color:${color};">${Icon.get(statusIcon,19)} ${overall}</div>
             <div class="health-status-msg">${message}</div>
           </div>
         </div>
@@ -1010,7 +1013,8 @@ const Home = {
       const upcoming = filtered.slice(0, 5);
 
       if (upcoming.length === 0) {
-        if (section) section.style.display = 'none';
+        if (section) section.style.display = '';
+        list.innerHTML = '<p style="color:var(--text2);font-size:0.85rem;padding:4px 0;">Nada pendiente por ahora</p>';
         return;
       }
       if (section) section.style.display = '';
@@ -1033,7 +1037,8 @@ const Home = {
           </div>`;
       }).join('');
     } catch(e) {
-      if (section) section.style.display = 'none';
+      if (section) section.style.display = '';
+      list.innerHTML = '<p style="color:var(--text2);font-size:0.85rem;padding:4px 0;">No se pudieron cargar los eventos</p>';
     }
   },
 
@@ -1054,11 +1059,11 @@ const Home = {
       ]);
 
       container.innerHTML = `
-        <div class="monthly-card"><div class="monthly-icon">🏃</div><div class="monthly-info"><div class="monthly-num">${actSnap.size}</div><div class="monthly-label">Actividades</div></div></div>
-        <div class="monthly-card"><div class="monthly-icon">🛁</div><div class="monthly-info"><div class="monthly-num">${careSnap.size}</div><div class="monthly-label">Cuidados</div></div></div>
-        <div class="monthly-card"><div class="monthly-icon">🍽️</div><div class="monthly-info"><div class="monthly-num">${feedSnap.size}</div><div class="monthly-label">Comidas</div></div></div>
-        <div class="monthly-card"><div class="monthly-icon">📝</div><div class="monthly-info"><div class="monthly-num">${notesSnap.size}</div><div class="monthly-label">Notas</div></div></div>
-        ${medSnap.size > 0 ? `<div class="monthly-card" style="grid-column:1/-1"><div class="monthly-icon">💊</div><div class="monthly-info"><div class="monthly-num">${medSnap.size}</div><div class="monthly-label">Medicamento${medSnap.size!==1?'s':''} activo${medSnap.size!==1?'s':''}</div></div></div>` : ''}
+        <div class="monthly-card"><div class="monthly-icon">${Icon.badge('activity','primary',20)}</div><div class="monthly-info"><div class="monthly-num">${actSnap.size}</div><div class="monthly-label">Actividades</div></div></div>
+        <div class="monthly-card"><div class="monthly-icon">${Icon.badge('droplet','info',20)}</div><div class="monthly-info"><div class="monthly-num">${careSnap.size}</div><div class="monthly-label">Cuidados</div></div></div>
+        <div class="monthly-card"><div class="monthly-icon">${Icon.badge('bowl','warning',20)}</div><div class="monthly-info"><div class="monthly-num">${feedSnap.size}</div><div class="monthly-label">Comidas</div></div></div>
+        <div class="monthly-card"><div class="monthly-icon">${Icon.badge('note','success',20)}</div><div class="monthly-info"><div class="monthly-num">${notesSnap.size}</div><div class="monthly-label">Notas</div></div></div>
+        ${medSnap.size > 0 ? `<div class="monthly-card" style="grid-column:1/-1"><div class="monthly-icon">${Icon.badge('pill','primary',20)}</div><div class="monthly-info"><div class="monthly-num">${medSnap.size}</div><div class="monthly-label">Medicamento${medSnap.size!==1?'s':''} activo${medSnap.size!==1?'s':''}</div></div></div>` : ''}
       `;
     } catch(e) {
       if (container) container.innerHTML = '';
@@ -1070,7 +1075,7 @@ const Home = {
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   async showAnnualStats(year = null) {
     const currentYear = year || new Date().getFullYear();
-    openModal(`📊 Resumen ${currentYear}`, '<div style="text-align:center;padding:30px;color:var(--text2);">Analizando el año...</div>');
+    openModal(`Resumen ${currentYear}`, '<div style="text-align:center;padding:30px;color:var(--text2);">Analizando el año...</div>');
 
     try {
       const yearStart = `${currentYear}-01-01`;
@@ -1162,22 +1167,22 @@ const Home = {
 
           ${totalSpent > 0 ? `
             <div class="annual-spent" onclick="closeModal();setTimeout(()=>Expenses.open(),300);" role="button" tabindex="0">
-              <span class="annual-spent-icon">💰</span>
+              <span class="annual-spent-icon">${Icon.badge('wallet','success',22)}</span>
               <div class="annual-spent-info">
                 <div class="annual-spent-label">Invertido en ${currentYear}</div>
                 <div class="annual-spent-num">${typeof Expenses!=='undefined'?Expenses.fmt(totalSpent):totalSpent}</div>
               </div>
-              <span class="setting-arrow">›</span>
+              <span class="setting-arrow">${Icon.get('chevronRight',18)}</span>
             </div>` : ''}
 
           <!-- Grid de métricas -->
           <div class="annual-grid">
-            <div class="annual-card"><div class="annual-icon">🏃</div><div class="annual-num">${actSnap.size}</div><div class="annual-label">Actividades</div></div>
-            <div class="annual-card"><div class="annual-icon">🛁</div><div class="annual-num">${careSnap.size}</div><div class="annual-label">Cuidados</div></div>
-            <div class="annual-card"><div class="annual-icon">💉</div><div class="annual-num">${vacSnap.size}</div><div class="annual-label">Vacunas</div></div>
-            <div class="annual-card"><div class="annual-icon">🏥</div><div class="annual-num">${vetSnap.size}</div><div class="annual-label">Visitas vet</div></div>
-            <div class="annual-card"><div class="annual-icon">📝</div><div class="annual-num">${notesSnap.size}</div><div class="annual-label">Notas</div></div>
-            <div class="annual-card"><div class="annual-icon">📸</div><div class="annual-num">${yearPhotos}</div><div class="annual-label">Fotos</div></div>
+            <div class="annual-card"><div class="annual-icon">${Icon.badge('activity','primary',20)}</div><div class="annual-num">${actSnap.size}</div><div class="annual-label">Actividades</div></div>
+            <div class="annual-card"><div class="annual-icon">${Icon.badge('droplet','info',20)}</div><div class="annual-num">${careSnap.size}</div><div class="annual-label">Cuidados</div></div>
+            <div class="annual-card"><div class="annual-icon">${Icon.badge('syringe','success',20)}</div><div class="annual-num">${vacSnap.size}</div><div class="annual-label">Vacunas</div></div>
+            <div class="annual-card"><div class="annual-icon">${Icon.badge('hospital','info',20)}</div><div class="annual-num">${vetSnap.size}</div><div class="annual-label">Visitas vet</div></div>
+            <div class="annual-card"><div class="annual-icon">${Icon.badge('note','warning',20)}</div><div class="annual-num">${notesSnap.size}</div><div class="annual-label">Notas</div></div>
+            <div class="annual-card"><div class="annual-icon">${Icon.badge('camera','primary',20)}</div><div class="annual-num">${yearPhotos}</div><div class="annual-label">Fotos</div></div>
           </div>
 
           <!-- Gráfico de actividad por mes -->
@@ -1189,16 +1194,16 @@ const Home = {
           <div class="annual-highlights">
             ${busiestMonth >= 0 ? `
               <div class="annual-highlight">
-                <span class="annual-highlight-icon">🏆</span>
+                <span class="annual-highlight-icon">${Icon.badge('trophy','warning',20)}</span>
                 <div><div class="annual-highlight-title">Mes más activo</div><div class="annual-highlight-val">${monthNames[busiestMonth]} (${maxCount} registros)</div></div>
               </div>` : ''}
             ${weightChange !== null ? `
               <div class="annual-highlight">
-                <span class="annual-highlight-icon">⚖️</span>
+                <span class="annual-highlight-icon">${Icon.badge('scale','info',20)}</span>
                 <div><div class="annual-highlight-title">Cambio de peso</div><div class="annual-highlight-val" style="color:${weightChange>=0?'var(--secondary)':'var(--info)'}">${weightChange>=0?'+':''}${weightChange} ${weightUnit} en el año</div></div>
               </div>` : ''}
             <div class="annual-highlight">
-              <span class="annual-highlight-icon">📅</span>
+              <span class="annual-highlight-icon">${Icon.badge('calendar','primary',20)}</span>
               <div><div class="annual-highlight-title">Promedio mensual</div><div class="annual-highlight-val">${(totalEvents/12).toFixed(1)} eventos/mes</div></div>
             </div>
           </div>
@@ -1220,8 +1225,8 @@ const Home = {
       let snap;
       try { snap = await subRef('tasks').where('completed','==',false).orderBy('dueDate','asc').limit(10).get(); }
       catch { snap = await subRef('tasks').where('completed','==',false).limit(10).get(); }
-      if (snap.empty) { c.innerHTML='<p style="color:var(--text2);font-size:0.85rem;padding:4px 0;">Sin tareas pendientes ✅</p>'; return; }
-      const ICONS={'Baño':'🛁','Vacuna':'💉','Desparasitación':'🐛','Veterinario':'🏥','Corte de uñas':'✂️','Cepillado':'🪮','Medicamento':'💊','Otro':'📋'};
+      if (snap.empty) { c.innerHTML='<p style="color:var(--text2);font-size:0.85rem;padding:4px 0;">Sin tareas pendientes</p>'; return; }
+      const ICONS=Home.TASK_ICONS;
       const today_=new Date(); today_.setHours(0,0,0,0);
       c.innerHTML = snap.docs.map(doc=>{
         const d=doc.data(); const due=new Date(d.dueDate+'T00:00:00');
@@ -1231,8 +1236,8 @@ const Home = {
         const txt=diff<0?Math.abs(diff)+'d atrás':diff===0?'Hoy':diff+'d';
         const col=urg==='urgent'?'var(--danger)':urg==='soon'?'var(--warning)':'var(--secondary)';
         const prio=d.priority||'media';
-        const prioLabel={baja:'🟢 Baja',media:'🟠 Media',alta:'🔴 Alta'}[prio];
-        return `<div class="task-card stagger-item"><div class="task-card-top"><div class="task-icon">${ICONS[d.type]||'📋'}</div><div class="task-info"><div class="task-name">${sanitize(d.type)} <span class="task-priority ${prio}">${prioLabel}</span></div><div class="task-date">${formatDate(d.dueDate)}</div></div><div class="task-actions"><span class="task-badge ${urg}">${txt}</span><button class="task-btn check" onclick="Home.completeTask('${doc.id}')" aria-label="Completar tarea" title="Completar">✓</button><button class="task-btn del" onclick="Home.deleteTask('${doc.id}')" aria-label="Eliminar tarea" title="Eliminar">${Icon.get('trash',17)}</button></div></div><div class="task-progress"><div class="task-progress-fill" style="width:${pct}%;background:${col};"></div></div></div>`;
+        const prioLabel={baja:'Baja',media:'Media',alta:'Alta'}[prio];
+        return `<div class="task-card stagger-item"><div class="task-card-top"><div class="task-icon">${Icon.get(ICONS[d.type]||'clipboard',18)}</div><div class="task-info"><div class="task-name">${sanitize(d.type)} <span class="task-priority ${prio}">${prioLabel}</span></div><div class="task-date">${formatDate(d.dueDate)}</div></div><div class="task-actions"><span class="task-badge ${urg}">${txt}</span><button class="task-btn check" onclick="Home.completeTask('${doc.id}')" aria-label="Completar tarea" title="Completar">${Icon.get('check',17)}</button><button class="task-btn del" onclick="Home.deleteTask('${doc.id}')" aria-label="Eliminar tarea" title="Eliminar">${Icon.get('trash',17)}</button></div></div><div class="task-progress"><div class="task-progress-fill" style="width:${pct}%;background:${col};"></div></div></div>`;
       }).join('');
     } catch(e) { if(c) c.innerHTML='<p style="color:var(--text2);font-size:0.85rem;">Sin tareas</p>'; }
   },
@@ -1257,15 +1262,15 @@ const Home = {
   async toggleCompleted() {
     const list=document.getElementById('completedList'); const btn=document.getElementById('completedToggleBtn');
     if(!list||!btn) return;
-    if(list.style.display!=='none'){list.style.display='none';btn.textContent='📋 Ver historial de tareas completadas';btn.classList.remove('active');return;}
-    list.style.display='block'; btn.textContent='📋 Ocultar historial'; btn.classList.add('active');
+    if(list.style.display!=='none'){list.style.display='none';btn.innerHTML=Icon.get('clipboard',16)+' Ver historial de tareas completadas';btn.classList.remove('active');return;}
+    list.style.display='block'; btn.innerHTML=Icon.get('clipboard',16)+' Ocultar historial'; btn.classList.add('active');
     await this.loadCompletedTasks();
   },
 
   async loadCompletedTasks() {
     const list=document.getElementById('completedList'); if(!list) return;
     list.innerHTML='<p style="color:var(--text2);font-size:0.85rem;padding:4px 0;">Cargando...</p>';
-    const ICONS={'Baño':'🛁','Vacuna':'💉','Desparasitación':'🐛','Veterinario':'🏥','Corte de uñas':'✂️','Cepillado':'🪮','Medicamento':'💊','Otro':'📋'};
+    const ICONS=Home.TASK_ICONS;
     try {
       let snap;
       try{snap=await subRef('tasks').where('completed','==',true).orderBy('completedAt','desc').limit(20).get();}
@@ -1274,7 +1279,7 @@ const Home = {
       list.innerHTML=snap.docs.map(doc=>{
         const d=doc.data();
         let cs='—'; if(d.completedAt&&d.completedAt.toDate) cs=formatDateRelative(localISO(d.completedAt.toDate()));
-        return`<div class="completed-task-card"><div class="completed-task-icon">${ICONS[d.type]||'📋'}</div><div class="completed-task-info"><div class="completed-task-name">${sanitize(d.type)}</div><div class="completed-task-date">Completada: ${cs}</div>${d.dueDate?`<div class="completed-task-date">Programada: ${formatDate(d.dueDate)}</div>`:''}</div><div style="color:var(--secondary);font-size:1.2rem;">✅</div></div>`;
+        return`<div class="completed-task-card"><div class="completed-task-icon">${Icon.get(ICONS[d.type]||'clipboard',17)}</div><div class="completed-task-info"><div class="completed-task-name">${sanitize(d.type)}</div><div class="completed-task-date">Completada: ${cs}</div>${d.dueDate?`<div class="completed-task-date">Programada: ${formatDate(d.dueDate)}</div>`:''}</div><div style="color:var(--secondary);display:grid;place-items:center;">${Icon.get('check',20)}</div></div>`;
       }).join('');
     } catch(e){list.innerHTML='<p style="color:var(--text2);font-size:0.85rem;">Error al cargar</p>';}
   },
@@ -1282,8 +1287,9 @@ const Home = {
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // 📝 FORMULARIOS
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  openTaskForm() {
-    openModal('Nueva Tarea',`<div class="field"><label>Tipo</label><select id="tType"><option>Baño</option><option>Vacuna</option><option>Desparasitación</option><option>Veterinario</option><option>Corte de uñas</option><option>Cepillado</option><option>Medicamento</option><option>Otro</option></select></div><div class="field"><label>Prioridad</label><div class="priority-picker" id="tPriorityPicker"><button type="button" class="priority-opt low" data-priority="baja" onclick="Home.pickPriority(this)">🟢 Baja</button><button type="button" class="priority-opt med selected" data-priority="media" onclick="Home.pickPriority(this)">🟠 Media</button><button type="button" class="priority-opt high" data-priority="alta" onclick="Home.pickPriority(this)">🔴 Alta</button></div><input type="hidden" id="tPriority" value="media"></div><div class="field"><label>Fecha programada</label><input type="date" id="tDate" value="${today()}"></div><div class="field"><label>Notas (opcional)</label><textarea id="tNotes" placeholder="Observaciones..."></textarea></div><button class="btn-primary btn-full" onclick="Home.saveTask()" style="margin-bottom:16px;">${Icon.get('check',17)} Agregar Tarea</button>`);
+  openTaskForm(presetDate) {
+    if (!presetDate && typeof Calendar !== 'undefined') Calendar._back = null;   // no viene del calendario
+    openModal('Nueva Tarea',`<div class="field"><label>Tipo</label><select id="tType"><option>Baño</option><option>Vacuna</option><option>Desparasitación</option><option>Veterinario</option><option>Corte de uñas</option><option>Cepillado</option><option>Medicamento</option><option>Otro</option></select></div><div class="field"><label>Prioridad</label><div class="priority-picker" id="tPriorityPicker"><button type="button" class="priority-opt low" data-priority="baja" onclick="Home.pickPriority(this)"><span class="prio-dot"></span>Baja</button><button type="button" class="priority-opt med selected" data-priority="media" onclick="Home.pickPriority(this)"><span class="prio-dot"></span>Media</button><button type="button" class="priority-opt high" data-priority="alta" onclick="Home.pickPriority(this)"><span class="prio-dot"></span>Alta</button></div><input type="hidden" id="tPriority" value="media"></div><div class="field"><label>Fecha programada</label><input type="date" id="tDate" value="${/^\d{4}-\d{2}-\d{2}$/.test(presetDate||'') ? presetDate : today()}"></div><div class="field"><label>Notas (opcional)</label><textarea id="tNotes" placeholder="Observaciones..."></textarea></div><button class="btn-primary btn-full" onclick="Home.saveTask()" style="margin-bottom:16px;">${Icon.get('check',17)} Agregar Tarea</button>`);
   },
   pickPriority(el){
     document.querySelectorAll('#tPriorityPicker .priority-opt').forEach(b=>b.classList.remove('selected'));
@@ -1294,23 +1300,24 @@ const Home = {
     const type=document.getElementById('tType').value; const date=document.getElementById('tDate').value;
     const priority=document.getElementById('tPriority')?.value||'media';
     if(!date){markInvalid('tDate','La fecha es requerida');return;} showLoading(true);
-    try{await subRef('tasks').add({type,dueDate:date,priority,notes:sanitize(document.getElementById('tNotes').value.trim()),completed:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()});closeModal();showToast('✅ Tarea agregada','success');await this.loadTasks();}
+    try{await subRef('tasks').add({type,dueDate:date,priority,notes:sanitize(document.getElementById('tNotes').value.trim()),completed:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()});closeModal();showToast('Tarea agregada','success');await this.loadTasks();
+      if (typeof Calendar !== 'undefined' && Calendar._back) { const back = Calendar._back; Calendar._back = null; setTimeout(() => Calendar.open(back), 320); }}
     catch(e){showToast('Error al guardar','error');}finally{showLoading(false);}
   },
   async completeTask(id){
     showLoading(true);
-    try{await subRef('tasks').doc(id).update({completed:true,completedAt:firebase.firestore.FieldValue.serverTimestamp()});showToast('✅ Tarea completada','success');await this.loadTasks();}
+    try{await subRef('tasks').doc(id).update({completed:true,completedAt:firebase.firestore.FieldValue.serverTimestamp()});showToast('Tarea completada','success');await this.loadTasks();}
     catch(e){showToast('Error','error');}finally{showLoading(false);}
   },
   async deleteTask(id){
-    showConfirm('¿Eliminar tarea?','Esta acción no se puede deshacer.',async()=>{showLoading(true);try{await subRef('tasks').doc(id).delete();showToast('🗑️ Eliminada','info');await this.loadTasks();}catch(e){showToast('Error','error');}finally{showLoading(false);}});
+    showConfirm('¿Eliminar tarea?','Esta acción no se puede deshacer.',async()=>{showLoading(true);try{await subRef('tasks').doc(id).delete();showToast('Eliminada','info');await this.loadTasks();}catch(e){showToast('Error','error');}finally{showLoading(false);}});
   },
 
   openActivityForm(editId=null, editData=null, presetType=null){
     this._editActId = editId;
     const d = editData || {};
     const vv = (x) => x != null ? String(x).replace(/"/g,'&quot;') : '';
-    const types = ['🚶 Paseo','🎯 Entrenamiento','🎾 Juego','🏊 Natación','⭐ Otro'];
+    const types = ['Paseo','Entrenamiento','Juego','Natación','Otro'];
     openModal(editId?'Editar Actividad':'Registrar Actividad',`<div class="field"><label>Tipo</label><select id="aType">${types.map(t=>`<option ${(d.type||presetType)&&t.includes(d.type||presetType)?'selected':''}>${t}</option>`).join('')}</select></div><div class="field-row"><div class="field"><label>Fecha</label><input type="date" id="aDate" value="${d.date||today()}"></div><div class="field"><label>Duración</label><input type="text" id="aDur" placeholder="30 min" value="${vv(d.duration)}"></div></div><div class="field"><label>Distancia (opcional)</label><input type="text" id="aDist" placeholder="2 km" value="${vv(d.distance)}"></div><div class="field"><label>Notas</label><textarea id="aNote" placeholder="Observaciones...">${vv(d.note)}</textarea></div><button class="btn-primary btn-full" onclick="Home.saveActivity()" style="margin-bottom:16px;">${Icon.get('check',17)} ${editId?'Actualizar':'Registrar'}</button>`);
   },
   async editActivity(id){
@@ -1319,16 +1326,16 @@ const Home = {
     catch(e){showToast('Error','error');}finally{showLoading(false);}
   },
   async saveActivity(){
-    const typeRaw=document.getElementById('aType').value; const type=typeRaw.replace(/^\S+\s/,'');
+    const type=document.getElementById('aType').value.trim();
     const date=document.getElementById('aDate').value; if(!date){markInvalid('aDate','La fecha es requerida');return;} showLoading(true);
     const data={type,date,duration:document.getElementById('aDur').value.trim(),distance:document.getElementById('aDist').value.trim(),note:sanitize(document.getElementById('aNote').value.trim())};
     try{
       if(this._editActId){await subRef('activities').doc(this._editActId).update(data);this._editActId=null;}
       else{data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await subRef('activities').add(data);}
-      invalidateCache('activities');closeModal();showToast('✅ Guardado','success');this.loadStats();this.loadInfoGrid();this.loadRecentActivity();this.loadMonthlyStats();}
+      invalidateCache('activities');closeModal();showToast('Guardado','success');this.loadStats();this.loadInfoGrid();this.loadRecentActivity();this.loadMonthlyStats();}
     catch(e){showToast('Error al guardar','error');}finally{showLoading(false);}
   },
   async deleteActivity(id){
-    showConfirm('¿Eliminar actividad?','Esta acción no se puede deshacer.',async()=>{showLoading(true);try{await subRef('activities').doc(id).delete();invalidateCache('activities');showToast('🗑️ Eliminada','info');this.loadStats();this.loadRecentActivity();this.loadMonthlyStats();}catch(e){showToast('Error','error');}finally{showLoading(false);}});
+    showConfirm('¿Eliminar actividad?','Esta acción no se puede deshacer.',async()=>{showLoading(true);try{await subRef('activities').doc(id).delete();invalidateCache('activities');showToast('Eliminada','info');this.loadStats();this.loadRecentActivity();this.loadMonthlyStats();}catch(e){showToast('Error','error');}finally{showLoading(false);}});
   },
 };
