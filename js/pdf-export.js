@@ -73,7 +73,7 @@ async function exportHistoryPDF() {
 
   closeSettings();
   showLoading(true);
-  showToast('Generando reporte premium...', 'info', 10000);
+  showToast('Generando el historial en PDF...', 'info', 10000);
 
   try {
     const pet = Profile.data;
@@ -127,17 +127,23 @@ async function exportHistoryPDF() {
 
     // Contenedor oculto
     const container = document.createElement('div');
-    container.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;background:#0D0F1E;';
+    container.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;background:#FFFFFF;';
     container.innerHTML = reportHTML;
     document.body.appendChild(container);
 
     // Esperar a que la imagen cargue
     await new Promise(r => setTimeout(r, 300));
 
+    // Puntos donde se puede cortar la página sin partir una fila o un bloque
+    const root = container.firstElementChild;
+    const top0 = root.getBoundingClientRect().top;
+    const cortes = [...root.querySelectorAll('[data-blk]')].map(el => Math.round(el.getBoundingClientRect().top - top0) - 6);
+    const altoHoja = root.getBoundingClientRect().height || 1;
+
     // Capturar con html2canvas
-    const canvas = await html2canvas(container.firstElementChild, {
+    const canvas = await html2canvas(root, {
       scale: 2,
-      backgroundColor: '#050816',
+      backgroundColor: '#FFFFFF',
       logging: false,
       useCORS: true,
       allowTaint: true,
@@ -145,36 +151,30 @@ async function exportHistoryPDF() {
 
     document.body.removeChild(container);
 
-    // Generar PDF — todo en UNA sola hoja A4
+    // Generar PDF en A4 a lo ancho de la hoja; si no cabe, sigue en otra página
+    // cortando solo entre bloques (nunca a la mitad de una fila).
     const { jsPDF } = window.jspdf;
     const PAGE_W = 210, PAGE_H = 297; // A4 en mm
     const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
-
-    // Fondo oscuro de la página
-    pdf.setFillColor(13, 15, 30);
-    pdf.rect(0, 0, PAGE_W, PAGE_H, 'F');
-
-    const imgData = canvas.toDataURL('image/jpeg', 0.94);
-    const canvasRatio = canvas.width / canvas.height;
-    const pageRatio   = PAGE_W / PAGE_H;
-
-    // Escalar la imagen para que quepa COMPLETA dentro de la hoja (contain)
-    let renderW, renderH;
-    if (canvasRatio > pageRatio) {
-      // La imagen es más ancha proporcionalmente → ajustar al ancho
-      renderW = PAGE_W;
-      renderH = PAGE_W / canvasRatio;
-    } else {
-      // La imagen es más alta → ajustar al alto
-      renderH = PAGE_H;
-      renderW = PAGE_H * canvasRatio;
+    const escala = canvas.height / altoHoja;                 // px de la captura por px de la hoja
+    const paginaPx = Math.floor(canvas.width * PAGE_H / PAGE_W);
+    const puntos = cortes.map(c => Math.round(c * escala)).filter(c => c > 0 && c < canvas.height).sort((a, b) => a - b);
+    let inicio = 0, pagina = 0;
+    while (inicio < canvas.height - 2) {
+      let fin = Math.min(canvas.height, inicio + paginaPx);
+      if (fin < canvas.height) {
+        const mejor = puntos.filter(c => c > inicio + paginaPx * 0.5 && c <= fin).pop();
+        if (mejor) fin = mejor;
+      }
+      const trozo = document.createElement('canvas');
+      trozo.width = canvas.width; trozo.height = fin - inicio;
+      const cx = trozo.getContext('2d');
+      cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, trozo.width, trozo.height);
+      cx.drawImage(canvas, 0, inicio, canvas.width, fin - inicio, 0, 0, canvas.width, fin - inicio);
+      if (pagina > 0) pdf.addPage();
+      pdf.addImage(trozo.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, PAGE_W, (fin - inicio) * PAGE_W / canvas.width);
+      inicio = fin; pagina++;
     }
-
-    // Centrar en la página
-    const offsetX = (PAGE_W - renderW) / 2;
-    const offsetY = (PAGE_H - renderH) / 2;
-
-    pdf.addImage(imgData, 'JPEG', offsetX, offsetY, renderW, renderH);
 
     const fileName = `Historial_${pet.name.replace(/\s+/g,'_')}_${localISO(now)}.pdf`;
     pdf.save(fileName);
@@ -190,195 +190,175 @@ async function exportHistoryPDF() {
 }
 
 function buildReportHTML(d) {
-  const { pet, petPhoto, vacSnap, dewSnap, vetSnap, medSnap, notesSnap, weights, heights, expByCat, expTotal, thisYear, nextVax, lastDew, now } = d;
+  const { pet, petPhoto, vacSnap, dewSnap, vetSnap, medSnap, notesSnap, weights, heights, expByCat, expTotal, thisYear, now } = d;
 
+  // Hoja clara para imprimir: tinta negra y un solo color de acento (el que eligió el usuario)
+  const P = THEME.primaryDark || THEME.primary, INK = '#14141F', MUTED = '#5E5D70', LINE = '#E6E4EE', SOFT = '#F6F5FA';
+  const OK = '#047857', WARN = '#B45309', BAD = '#B91C1C';
   const fmtMoney = (n) => 'RD$' + (parseFloat(n)||0).toLocaleString('es-DO', { minimumFractionDigits: 2 });
+  const okDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const fd = (s) => okDate(s) ? formatDate(s) : '—';
+  const dias = (s) => { const t = new Date(now); t.setHours(0,0,0,0); return Math.round((new Date(s + 'T00:00:00') - t) / 86400000); };
+  const esc = (x) => sanitize(String(x == null ? '' : x));
 
-  // Altura: últimos registros (más reciente primero)
-  const heightItems = (heights || []).slice(-6).reverse().map(h => ({
-    title: `${sanitize(String(h.height))} ${sanitize(String(h.unit))}`,
-    sub: h.date ? formatDate(h.date) : '',
-  }));
+  // ── Estado de una lista con "próxima" (vacunas / desparasitación) ──
+  const estado = (docs, vacio) => {
+    if (!docs.length) return { tone: MUTED, txt: vacio, sub: '' };
+    const fut = docs.map(x => x.nextDate).filter(s => okDate(s) && dias(s) >= 0).sort();
+    if (fut.length) { const dd = dias(fut[0]); return { tone: dd <= 15 ? WARN : OK, txt: dd <= 15 ? (dd === 0 ? 'Toca hoy' : `Próxima en ${dd} días`) : 'Al día', sub: 'Próxima: ' + fd(fut[0]) }; }
+    if (docs.some(x => okDate(x.nextDate))) return { tone: BAD, txt: 'Vencida', sub: 'Requiere nueva dosis' };
+    return { tone: OK, txt: 'Al día', sub: 'Sin próxima fecha registrada' };
+  };
 
-  // Gastos del año por categoría (mayor primero)
-  const expItems = Object.entries(expByCat || {})
-    .sort(([,a],[,b]) => b - a)
-    .map(([cat, amt]) => ({ title: sanitize(cat), sub: fmtMoney(amt) }));
+  const vac = vacSnap.docs.map(x => x.data());
+  const dew = dewSnap.docs.map(x => x.data());
+  const meds = medSnap.docs.map(x => x.data()).map(m => {
+    const ended = okDate(m.endDate) && dias(m.endDate) < 0;
+    return Object.assign({ _active: m.active !== false && !ended }, m);
+  });
+  const vets = vetSnap.docs.map(x => x.data());
+  const notes = notesSnap.docs.map(x => x.data()).slice(0, 5);
 
-  const cardStyle = 'background:linear-gradient(135deg,#1C1B2A,#14141F);border:1px solid rgba(139,92,246,0.15);border-radius:22px;box-shadow:0 8px 30px rgba(0,0,0,.35),0 0 15px rgba(139,92,246,.08);';
-  const P = THEME.primary, GREEN = '#10B981', AMBER = '#F59E0B', BLUE = '#3B82F6', GRAY = '#8B92A9', WHITE = '#fff';
+  // Vacunas agrupadas por aplicación (una polivalente = una fila)
+  const grupos = {};
+  vac.forEach(v => { const k = v.date || 'sin-fecha'; (grupos[k] = grupos[k] || []).push(v); });
+  const aplicaciones = Object.entries(grupos).sort(([a], [b]) => b.localeCompare(a));
 
-  // Foto
+  const stVac = estado(vac, 'Sin registros');
+  const stDew = estado(dew, 'Sin registros');
+  const activos = meds.filter(m => m._active);
+
+  // ── Piezas ──
+  const th = (t, w) => `<th style="text-align:left;font-size:11px;font-weight:700;color:${MUTED};text-transform:uppercase;letter-spacing:0.6px;padding:0 10px 8px 0;${w ? 'width:' + w + ';' : ''}border-bottom:2px solid ${INK};">${t}</th>`;
+  const td = (t, extra) => `<td style="font-size:13px;color:${INK};padding:9px 10px 9px 0;vertical-align:top;line-height:1.4;${extra || ''}">${t}</td>`;
+  const fila = (celdas, i) => `<tr ${i ? 'data-blk ' : ''}style="border-bottom:1px solid ${LINE};">${celdas}</tr>`;
+  const seccion = (titulo, extra, cabeza, filas) => `
+    <div data-blk style="margin-top:26px;">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px;">
+        <div style="font-size:18px;font-weight:800;color:${INK};">${titulo}</div>
+        ${extra ? `<div style="font-size:12px;color:${MUTED};">${extra}</div>` : ''}
+      </div>
+      <table style="width:100%;border-collapse:collapse;">
+        <thead><tr>${cabeza}</tr></thead>
+        <tbody>${filas}</tbody>
+      </table>
+    </div>`;
+  const estadoCelda = (label, st) => `
+    <div style="flex:1;padding:14px 16px;border:1px solid ${LINE};border-radius:12px;background:${SOFT};">
+      <div style="font-size:11px;font-weight:700;color:${MUTED};text-transform:uppercase;letter-spacing:0.6px;">${label}</div>
+      <div style="display:flex;align-items:center;gap:7px;margin-top:6px;">
+        <span style="width:9px;height:9px;border-radius:50%;background:${st.tone};flex-shrink:0;"></span>
+        <span style="font-size:16px;font-weight:800;color:${st.tone};">${st.txt}</span>
+      </div>
+      ${st.sub ? `<div style="font-size:12px;color:${MUTED};margin-top:4px;">${st.sub}</div>` : ''}
+    </div>`;
+
   const photoHTML = petPhoto
-    ? `<img src="${Safe.url(petPhoto)}" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:4px solid ${P};box-shadow:0 0 20px rgba(139,92,246,0.45);" alt="${Safe.attr(pet.name)}">`
-    : `<div style="width:120px;height:120px;border-radius:50%;background:#1C1B2A;border:4px solid ${P};box-shadow:0 0 20px rgba(139,92,246,0.45);display:flex;align-items:center;justify-content:center;color:${P};">${PDF_ICONS.paw}</div>`;
+    ? `<img src="${Safe.url(petPhoto)}" style="width:108px;height:108px;border-radius:50%;object-fit:cover;border:3px solid ${P};display:block;" alt="${Safe.attr(pet.name)}">`
+    : `<div style="width:108px;height:108px;border-radius:50%;background:${SOFT};border:3px solid ${P};display:flex;align-items:center;justify-content:center;color:${P};">${PDF_ICONS.paw}</div>`;
 
-  // Badge médico
-  function statBadge(icon, num, label, color) {
-    return `<div style="flex:1;background:rgba(0,0,0,0.25);border:1px solid rgba(139,92,246,0.12);border-radius:16px;padding:16px 8px;text-align:center;">
-      <div style="color:${color};display:flex;justify-content:center;margin-bottom:8px;">${icon}</div>
-      <div style="font-size:28px;font-weight:800;color:${color};line-height:1;">${num}</div>
-      <div style="font-size:12px;color:${GRAY};margin-top:5px;">${label}</div>
-    </div>`;
-  }
+  const peso = pet.currentWeight ? esc(pet.currentWeight) + ' ' + esc(pet.weightUnit || 'kg') : '—';
+  const altura = pet.currentHeight ? esc(pet.currentHeight) + ' ' + esc(pet.heightUnit || 'cm') : '';
+  const dato = (label, value) => `<div style="flex:1;min-width:0;"><div style="font-size:11px;font-weight:700;color:${MUTED};text-transform:uppercase;letter-spacing:0.6px;">${label}</div><div style="font-size:15px;font-weight:700;color:${INK};margin-top:4px;">${value}</div></div>`;
 
-  // Mini dato con icono
-  function miniData(icon, label, value) {
-    return `<div style="display:flex;align-items:flex-start;gap:8px;">
-      <div style="color:${P};margin-top:2px;">${icon}</div>
-      <div>
-        <div style="font-size:11px;color:${GRAY};text-transform:uppercase;letter-spacing:0.5px;">${label}</div>
-        <div style="font-size:15px;font-weight:700;color:${WHITE};margin-top:2px;">${value||'—'}</div>
-      </div>
-    </div>`;
-  }
+  // ── Secciones con datos (las vacías no se imprimen) ──
+  let cuerpo = '';
+  if (aplicaciones.length) cuerpo += seccion('Vacunas', `${aplicaciones.length} aplicaci${aplicaciones.length === 1 ? 'ón' : 'ones'}`,
+    th('Fecha', '110px') + th('Vacuna') + th('Marca', '110px') + th('Próxima', '110px'),
+    aplicaciones.map(([fecha, items], i) => {
+      const nombres = items.map(i => esc(i.name)).filter(Boolean);
+      const nombre = items.length > 1 ? `<b>Polivalente</b><div style="color:${MUTED};font-size:12px;margin-top:2px;">${nombres.join(', ')}</div>` : `<b>${nombres[0] || 'Vacuna'}</b>`;
+      const marca = (items.find(i => i.brand) || {}).brand;
+      const prox = (items.find(i => i.nextDate) || {}).nextDate;
+      return fila(td(fd(fecha)) + td(nombre) + td(marca ? esc(marca) : '—') + td(fd(prox)), i);
+    }).join(''));
+  if (dew.length) cuerpo += seccion('Desparasitaciones', '',
+    th('Fecha', '110px') + th('Producto') + th('Tipo', '110px') + th('Próxima', '110px'),
+    dew.map((w, i) => fila(td(fd(w.date)) + td('<b>' + esc(w.product || '—') + '</b>' + (w.dose ? `<div style="color:${MUTED};font-size:12px;">${esc(w.dose)}</div>` : '')) + td(esc(w.type || '—')) + td(fd(w.nextDate)), i)).join(''));
+  if (meds.length) cuerpo += seccion('Medicamentos', activos.length ? `${activos.length} activo${activos.length === 1 ? '' : 's'}` : '',
+    th('Medicamento') + th('Dosis y frecuencia') + th('Periodo', '170px') + th('Estado', '90px'),
+    meds.map((m, i) => fila(td('<b>' + esc(m.name || '—') + '</b>') + td([m.dose, m.frequency].filter(Boolean).map(esc).join(' · ') || '—') +
+      td(fd(m.startDate) + (okDate(m.endDate) ? ' – ' + fd(m.endDate) : '')) + td(`<b style="color:${m._active ? OK : MUTED};">${m._active ? 'Activo' : 'Finalizado'}</b>`), i)).join(''));
+  if (vets.length) cuerpo += seccion('Visitas veterinarias', '',
+    th('Fecha', '110px') + th('Motivo y diagnóstico') + th('Veterinario', '130px') + th('Costo', '90px'),
+    vets.map((v, i) => fila(td(fd(v.date)) + td('<b>' + esc(v.reason || '—') + '</b>' + (v.diagnosis ? `<div style="color:${MUTED};font-size:12px;margin-top:2px;">${esc(v.diagnosis)}</div>` : '') + (v.treatment ? `<div style="color:${MUTED};font-size:12px;">Tratamiento: ${esc(v.treatment)}</div>` : '')) +
+      td(v.vet ? 'Dr. ' + esc(v.vet) : '—') + td(v.cost ? '$' + esc(v.cost) : '—'), i)).join(''));
+  if ((heights || []).length) cuerpo += seccion('Altura (a la cruz)', '',
+    th('Fecha', '110px') + th('Altura'),
+    heights.slice(-6).reverse().map((h, i) => fila(td(fd(h.date)) + td('<b>' + esc(h.height) + ' ' + esc(h.unit) + '</b>'), i)).join(''));
+  if (notes.length) cuerpo += seccion('Notas de comportamiento', 'últimas ' + notes.length,
+    th('Fecha', '110px') + th('Ánimo', '110px') + th('Observación'),
+    notes.map((n, i) => fila(td(fd(n.date)) + td('<b>' + esc(n.mood || 'Nota') + '</b>') + td(esc(n.text || '—')), i)).join(''));
+  const gastos = Object.entries(expByCat || {}).sort(([,a],[,b]) => b - a);
+  if (gastos.length) cuerpo += seccion('Gastos ' + thisYear, 'Total: ' + fmtMoney(expTotal),
+    th('Categoría') + th('Monto', '160px'),
+    gastos.map(([c, a], i) => fila(td(esc(c)) + td(fmtMoney(a)), i)).join(''));
+  if (!cuerpo) cuerpo = `<div data-blk style="margin-top:26px;padding:18px;border:1px dashed ${LINE};border-radius:12px;font-size:14px;color:${MUTED};">Aún no hay registros de salud.</div>`;
 
-  // Info card (próxima vacuna / desparasitación)
-  function infoCard(icon, iconColor, label, value, valueColor, sub) {
-    return `<div style="flex:1;${cardStyle}padding:22px;display:flex;align-items:center;gap:16px;">
-      <div style="width:54px;height:54px;border-radius:50%;background:rgba(139,92,246,0.1);display:flex;align-items:center;justify-content:center;color:${iconColor};flex-shrink:0;">${icon}</div>
-      <div>
-        <div style="font-size:14px;color:${GRAY};">${label}</div>
-        <div style="font-size:22px;font-weight:800;color:${valueColor};margin-top:3px;">${value}</div>
-        <div style="font-size:12px;color:${GRAY};margin-top:2px;">${sub}</div>
-      </div>
-    </div>`;
-  }
-
-  // Section card
-  function sectionCard(icon, iconColor, title, subtitle, items) {
-    let body;
-    if (!items.length) {
-      body = `<div style="font-size:14px;color:${GRAY};font-style:italic;">Sin registros</div>`;
-    } else {
-      body = items.map(it => `
-        <div style="margin-bottom:9px;">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <div style="width:6px;height:6px;border-radius:50%;background:${P};flex-shrink:0;"></div>
-            <div style="font-size:15px;font-weight:700;color:${WHITE};">${it.title}</div>
-          </div>
-          ${it.sub ? `<div style="font-size:12.5px;color:${GRAY};margin-left:14px;margin-top:3px;line-height:1.4;">${it.sub}</div>` : ''}
-        </div>`).join('');
-    }
-    return `<div style="${cardStyle}padding:18px;">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
-        <div style="width:42px;height:42px;border-radius:12px;background:rgba(139,92,246,0.12);display:flex;align-items:center;justify-content:center;color:${iconColor};">${icon}</div>
-        <div style="font-size:19px;font-weight:800;color:${WHITE};">${title}${subtitle?`<span style="font-size:13px;font-weight:400;color:${GRAY};margin-left:8px;">${subtitle}</span>`:''}</div>
-      </div>
-      ${body}
-    </div>`;
-  }
-
-  // Datos de las secciones
-  const vacItems = vacSnap.docs.map(x=>{ const v=x.data(); let s=formatDate(v.date); if(v.brand)s+=' · '+sanitize(String(v.brand)); if(v.nextDate)s+=' · Próx: '+formatDate(v.nextDate); return {title:sanitize(v.name),sub:s}; });
-  const dewItems = dewSnap.docs.map(x=>{ const w=x.data(); let s=formatDate(w.date); if(w.type)s+=' · '+sanitize(String(w.type)); if(w.dose)s+=' · '+sanitize(String(w.dose)); if(w.nextDate)s+=' · Próx: '+formatDate(w.nextDate); return {title:sanitize(w.product),sub:s}; });
-  const medItems = medSnap.docs.map(x=>{ const m=x.data(); const ended=m.endDate&&new Date(m.endDate+'T00:00:00')<now; const active=m.active!==false&&!ended; let s=''; if(m.dose)s+=sanitize(String(m.dose)); if(m.frequency)s+=' · '+sanitize(String(m.frequency)); return {title:`${sanitize(m.name)} ${active?'(Activo)':'(Finalizado)'}`,sub:s}; });
-  const vetItems = vetSnap.docs.map(x=>{ const v=x.data(); let s=formatDate(v.date); if(v.vet)s+=' · Dr. '+sanitize(v.vet); if(v.cost)s+=' · $'+sanitize(String(v.cost)); return {title:sanitize(v.reason),sub:s}; });
-  const noteItems = notesSnap.docs.map(x=>{ const n=x.data(); return {title:`${sanitize(n.mood||'Nota')} — ${formatDate(n.date)}`, sub:sanitize(n.text||'')}; });
-
-  // Gráfico de peso SVG
-  const chartHTML = buildWeightChartHTML(weights);
-
-  const fStr = `${now.getDate()} ${now.toLocaleDateString('es-ES',{month:'short'})} ${now.getFullYear()} · ${now.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}`;
+  const fStr = `${now.getDate()} ${now.toLocaleDateString('es-ES',{month:'short'}).replace('.', '')} ${now.getFullYear()} · ${now.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}`;
+  const sub = [pet.breed, pet.sex, pet.birthDate ? calcAge(pet.birthDate) : ''].filter(Boolean).map(esc).join(' · ');
 
   return `
-  <div style="width:800px;background:linear-gradient(180deg,#080b1a,#0f1328);padding:26px;font-family:'Inter',system-ui,-apple-system,sans-serif;color:${WHITE};box-sizing:border-box;">
+  <div style="width:800px;background:#FFFFFF;padding:40px 44px 34px;font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:${INK};box-sizing:border-box;">
 
-    <!-- ENCABEZADO -->
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
-      <div style="display:flex;align-items:center;gap:14px;">
-        <div style="width:52px;height:52px;border-radius:15px;background:linear-gradient(135deg,${P},#a78bfa);display:flex;align-items:center;justify-content:center;color:#fff;">${PDF_ICONS.paw}</div>
+    <!-- Encabezado -->
+    <div data-blk style="display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid ${LINE};">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:34px;height:34px;border-radius:10px;background:${P};display:flex;align-items:center;justify-content:center;color:#fff;transform:scale(0.8);">${PDF_ICONS.paw}</div>
         <div>
-          <div style="font-size:26px;font-weight:800;color:${WHITE};">PupCare</div>
-          <div style="font-size:14px;color:${GRAY};">Historial Médico Veterinario</div>
+          <div style="font-size:16px;font-weight:800;color:${INK};line-height:1.1;">PupCare</div>
+          <div style="font-size:12px;color:${MUTED};">Historial de salud</div>
         </div>
       </div>
-      <div style="text-align:right;">
-        <div style="font-size:12px;font-weight:700;color:#a78bfa;letter-spacing:0.5px;">REPORTE GENERADO</div>
-        <div style="font-size:17px;font-weight:700;color:${WHITE};margin-top:3px;">${fStr}</div>
+      <div style="text-align:right;font-size:12px;color:${MUTED};">Generado el<br><b style="font-size:13px;color:${INK};">${fStr}</b></div>
+    </div>
+
+    <!-- Identidad -->
+    <div data-blk style="display:flex;align-items:center;gap:22px;margin-top:24px;">
+      <div style="flex-shrink:0;">${photoHTML}</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:38px;font-weight:800;line-height:1.05;color:${INK};">${esc(pet.name)}</div>
+        ${sub ? `<div style="font-size:15px;color:${MUTED};margin-top:6px;">${sub}</div>` : ''}
       </div>
     </div>
-
-    <!-- TARJETA PRINCIPAL -->
-    <div style="${cardStyle}padding:22px;margin-bottom:14px;">
-      <div style="display:flex;gap:20px;align-items:flex-start;">
-        <div style="flex-shrink:0;">${photoHTML}</div>
-        <div style="flex:1;">
-          <div style="font-size:44px;font-weight:800;color:${WHITE};line-height:1;">${sanitize(pet.name)}</div>
-          <div style="font-size:16px;color:${GRAY};margin-top:8px;">
-            ${pet.breed?sanitize(pet.breed):''}${pet.breed?' &nbsp;·&nbsp; ':''}${pet.birthDate?calcAge(pet.birthDate):''}${pet.currentWeight?' &nbsp;·&nbsp; '+sanitize(String(pet.currentWeight))+' '+sanitize(String(pet.weightUnit||'kg')):''}
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px;max-width:420px;">
-            ${miniData(PDF_ICONS.calendar,'Nacimiento',pet.birthDate?formatDate(pet.birthDate):'—')}
-            ${miniData(PDF_ICONS.venus,'Sexo',sanitize(String(pet.sex||'—')))}
-            ${miniData(PDF_ICONS.cake,'Edad',pet.birthDate?calcAge(pet.birthDate):'—')}
-            ${miniData(PDF_ICONS.scale,'Peso actual',pet.currentWeight?sanitize(String(pet.currentWeight))+' '+sanitize(String(pet.weightUnit||'kg')):'—')}
-          </div>
-        </div>
-        <div style="display:flex;gap:12px;flex-shrink:0;width:280px;">
-          ${statBadge(PDF_ICONS.shield, vacSnap.size, 'Vacunas', BLUE)}
-          ${statBadge(PDF_ICONS.worm, dewSnap.size, 'Desparasit.', GREEN)}
-          ${statBadge(PDF_ICONS.stethoscope, vetSnap.size, 'Visitas Vet', AMBER)}
-        </div>
-      </div>
+    <div data-blk style="display:flex;gap:18px;margin-top:20px;padding:14px 0;border-top:1px solid ${LINE};border-bottom:1px solid ${LINE};">
+      ${dato('Nacimiento', pet.birthDate ? formatDate(pet.birthDate) : '—')}
+      ${dato('Peso actual', peso)}
+      ${altura ? dato('Altura', altura) : ''}
+      ${dato('Medicación activa', activos.length ? activos.map(m => esc(m.name)).join(', ') : 'Ninguna')}
     </div>
 
-    <!-- PRÓXIMA VACUNA + DESPARASITACIÓN -->
-    <div style="display:flex;gap:12px;margin-bottom:14px;">
-      ${infoCard(PDF_ICONS.shieldCheck, GREEN, 'Próxima vacuna', nextVax?formatDate(nextVax):'Sin pendientes', nextVax&&new Date(nextVax)<now?AMBER:GREEN, nextVax&&new Date(nextVax)<now?'Vencida':'Al día')}
-      ${infoCard(PDF_ICONS.worm, GREEN, 'Desparasitación', lastDew?'Activa':'Sin registro', lastDew?GREEN:GRAY, lastDew&&lastDew.nextDate?'Próx: '+formatDate(lastDew.nextDate):'Sin próxima')}
+    <!-- Estado -->
+    <div data-blk style="display:flex;gap:12px;margin-top:18px;">
+      ${estadoCelda('Vacunas', stVac)}
+      ${estadoCelda('Desparasitación', stDew)}
     </div>
 
-    <!-- GRÁFICO DE PESO -->
-    ${chartHTML}
+    <!-- Peso -->
+    ${buildWeightChartHTML(weights)}
 
-    <!-- SECCIONES 2 COLUMNAS -->
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
-      ${sectionCard(PDF_ICONS.shield, P, 'Vacunas', '', vacItems)}
-      ${sectionCard(PDF_ICONS.worm, GREEN, 'Desparasitaciones', '', dewItems)}
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
-      ${sectionCard(PDF_ICONS.pill, P, 'Medicamentos', '', medItems)}
-      ${sectionCard(PDF_ICONS.stethoscope, P, 'Visitas veterinarias', '', vetItems)}
-    </div>
+    ${cuerpo}
 
-    <!-- ALTURA Y GASTOS -->
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
-      ${sectionCard(PDF_ICONS.chart || PDF_ICONS.clipboard, P, 'Altura (a la cruz)', '', heightItems)}
-      ${sectionCard(PDF_ICONS.clipboard, GREEN, 'Gastos ' + thisYear, expTotal ? 'Total: ' + fmtMoney(expTotal) : '', expItems)}
+    <!-- Pie -->
+    <div data-blk style="display:flex;align-items:center;justify-content:space-between;margin-top:30px;padding-top:14px;border-top:1px solid ${LINE};font-size:11px;color:${MUTED};">
+      <div>Datos registrados por el propietario en PupCare. No sustituye la valoración veterinaria.</div>
+      <div>${esc(pet.name)} · ${now.toLocaleDateString('es-ES')}</div>
     </div>
-
-    <!-- NOTAS (ancho completo) -->
-    <div style="margin-bottom:14px;">
-      ${sectionCard(PDF_ICONS.clipboard, P, 'Notas de comportamiento', '(últimas 10)', noteItems)}
-    </div>
-
-    <!-- FOOTER -->
-    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:16px;border-top:1px solid rgba(139,92,246,0.12);">
-      <div style="display:flex;align-items:center;gap:6px;font-size:13px;color:${GRAY};">
-        Generado por PupCare <span style="color:${P};display:inline-flex;">${Icon.get('paw', 14)}</span>
-      </div>
-      <div style="font-size:13px;color:${GRAY};">${sanitize(pet.name)} · ${now.toLocaleDateString('es-ES')}</div>
-    </div>
-
   </div>`;
 }
 
 function buildWeightChartHTML(weights) {
-  const cardStyle = 'background:linear-gradient(135deg,#1C1B2A,#14141F);border:1px solid rgba(139,92,246,0.15);border-radius:22px;box-shadow:0 8px 30px rgba(0,0,0,.35),0 0 15px rgba(139,92,246,.08);';
-  const P=THEME.primary, GRAY='#8B92A9', WHITE='#fff';
+  const P = THEME.primary, INK = '#14141F', MUTED = '#5E5D70', LINE = '#E6E4EE';
+  const head = (extra) => `<div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px;">
+      <div style="font-size:18px;font-weight:800;color:${INK};">Evolución del peso</div>${extra || ''}</div>`;
 
   if (weights.length < 2) {
-    return `<div style="${cardStyle}padding:24px;margin-bottom:18px;">
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
-        <div style="color:${P};">${PDF_ICONS.chartLine}</div>
-        <div style="font-size:18px;font-weight:800;color:${WHITE};">Historial de peso</div>
-      </div>
-      <div style="font-size:14px;color:${GRAY};font-style:italic;">Necesitas al menos 2 registros de peso para ver el gráfico</div>
+    return `<div data-blk style="margin-top:26px;">${head()}
+      <div style="font-size:13px;color:${MUTED};">Se necesitan al menos 2 registros de peso para ver la gráfica.</div>
     </div>`;
   }
 
-  const W=736, H=240, pL=40, pR=20, pT=30, pB=36;
+  const W=712, H=220, pL=40, pR=20, pT=28, pB=34;
   const cW=W-pL-pR, cH=H-pT-pB;
   const wVals=weights.map(w=>w.weight);
   const maxW=Math.max(...wVals);
@@ -394,39 +374,31 @@ function buildWeightChartHTML(weights) {
   const linePath=pts.map((p,i)=>`${i===0?'M':'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
   const areaPath=`${linePath} L${pts[n-1].x.toFixed(1)},${(pT+cH).toFixed(1)} L${pts[0].x.toFixed(1)},${(pT+cH).toFixed(1)} Z`;
 
-  // Grid Y
   let gridY='';
   const ySteps=4;
   for(let i=0;i<=ySteps;i++){
     const val=(scaleMax/ySteps)*i;
     const ly=pT+cH-(i/ySteps)*cH;
-    gridY+=`<line x1="${pL}" y1="${ly}" x2="${W-pR}" y2="${ly}" stroke="rgba(139,92,246,0.12)" stroke-width="1"/>`;
-    gridY+=`<text x="${pL-8}" y="${ly+4}" text-anchor="end" font-size="12" fill="${GRAY}">${Math.round(val)}</text>`;
+    gridY+=`<line x1="${pL}" y1="${ly}" x2="${W-pR}" y2="${ly}" stroke="${LINE}" stroke-width="1"/>`;
+    gridY+=`<text x="${pL-8}" y="${ly+4}" text-anchor="end" font-size="11" fill="${MUTED}">${Math.round(val)}</text>`;
   }
 
-  // Puntos + etiquetas
   let dots='', labels='', xLabels='';
   pts.forEach((p,i)=>{
-    dots+=`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${P}" stroke="#14141F" stroke-width="2"/>`;
-    labels+=`<text x="${p.x.toFixed(1)}" y="${(p.y-12).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="${WHITE}">${sanitize(String(p.w))} ${sanitize(String(p.u))}</text>`;
-    if(p.d){ const last=(n>1&&i===n-1); xLabels+=`<text x="${(p.x+(last?10:0)).toFixed(1)}" y="${H-10}" text-anchor="${last?'end':'middle'}" font-size="11" fill="${GRAY}">${formatDate(p.d).replace(/ de /g,' ')}</text>`; }
+    dots+=`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${P}" stroke="#FFFFFF" stroke-width="2"/>`;
+    labels+=`<text x="${p.x.toFixed(1)}" y="${(p.y-11).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="${INK}">${sanitize(String(p.w))} ${sanitize(String(p.u))}</text>`;
+    if(p.d){ const last=(n>1&&i===n-1); xLabels+=`<text x="${(p.x+(last?10:0)).toFixed(1)}" y="${H-10}" text-anchor="${last?'end':'middle'}" font-size="11" fill="${MUTED}">${formatDate(p.d).replace(/ de /g,' ')}</text>`; }
   });
 
   const curW=weights[n-1];
 
-  return `<div style="${cardStyle}padding:18px;margin-bottom:14px;">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-      <div style="display:flex;align-items:center;gap:12px;">
-        <div style="color:${P};">${PDF_ICONS.chartLine}</div>
-        <div style="font-size:18px;font-weight:800;color:${WHITE};">Historial de peso <span style="font-size:13px;font-weight:400;color:${GRAY};">(últimos ${n})</span></div>
-      </div>
-      <div style="font-size:15px;font-weight:700;color:#a78bfa;">Peso actual: ${sanitize(String(curW.weight))} ${sanitize(String(curW.unit))}</div>
-    </div>
+  return `<div data-blk style="margin-top:26px;">
+    ${head(`<div style="font-size:12px;color:${MUTED};">Último registro: <b style="color:${INK};">${sanitize(String(curW.weight))} ${sanitize(String(curW.unit))}</b> · ${n} registros</div>`)}
     <svg width="100%" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="wg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${P}" stop-opacity="0.3"/>
-          <stop offset="100%" stop-color="${P}" stop-opacity="0.02"/>
+          <stop offset="0%" stop-color="${P}" stop-opacity="0.18"/>
+          <stop offset="100%" stop-color="${P}" stop-opacity="0.01"/>
         </linearGradient>
       </defs>
       ${gridY}

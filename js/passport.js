@@ -177,8 +177,8 @@ const Passport = {
         <div class="pp-actions">
           <button class="btn-primary btn-full" onclick="Passport.share()">${Icon.get('share', 17)} Compartir enlace</button>
           <div class="petcard-row">
-            <button class="btn-outline petcard-btn" onclick="Passport.download()">${Icon.get('download', 16)} Descargar</button>
-            <button class="btn-outline petcard-btn" onclick="Passport.copy()">${Icon.get('copy', 16)} Copiar enlace</button>
+            <button class="h2-btn-soft petcard-btn" onclick="Passport.download()">${Icon.get('download', 16)} Descargar</button>
+            <button class="h2-btn-soft petcard-btn" onclick="Passport.copy()">${Icon.get('copy', 16)} Copiar enlace</button>
           </div>
           <button class="pp-link" onclick="Passport.preview()">${Icon.get('eye', 16)} Ver cómo lo verá el veterinario</button>
         </div>
