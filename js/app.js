@@ -888,6 +888,8 @@ var _modalCloseTimer = null;
 function openModal(title, bodyHtml) {
   document.getElementById('modalTitle').textContent = title;
   document.getElementById('modalBody').innerHTML    = bodyHtml;
+  _formActions(document.getElementById('modalBody'));
+  _watchKeyboard();
   const modal = document.getElementById('modal');
   // Si venía un cierre pendiente, closeModal() ya había desbloqueado el scroll:
   // se trata como un modal que se abre de cero (vuelve a bloquear).
@@ -903,6 +905,46 @@ function openModal(title, bodyHtml) {
   requestAnimationFrame(() => modal.classList.add('overlay-visible'));
   // Solo bloquear si el modal NO estaba ya abierto (evita descuadrar el contador)
   if (!wasOpen) lockBodyScroll();
+}
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// FORMULARIOS: botón de guardar siempre visible y teclado
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// Si el modal es un formulario (tiene campos) y termina en el botón principal,
+// ese botón pasa a una barra fija abajo: se ve aunque el formulario sea largo
+// o el teclado esté abierto. El botón es el mismo (no se copia su acción).
+function _formActions(body) {
+  if (!body) return;
+  const campos = body.querySelectorAll('input:not([type=hidden]):not([type=file]), select, textarea');
+  if (!campos.length) return;
+  let last = body.lastElementChild;
+  while (last && (last.matches('input[type=hidden], input[type=file], script') || last.style.display === 'none')) last = last.previousElementSibling;
+  if (!last || !last.matches('button.btn-primary.btn-full')) return;
+  const bar = document.createElement('div');
+  bar.className = 'modal-actions';
+  last.parentNode.insertBefore(bar, last);
+  bar.appendChild(last);
+  body.classList.add('has-actions');
+}
+
+// Teclado: en iPhone la pantalla no se achica sola; se calcula cuánto tapa el
+// teclado y el modal sube esa distancia. El campo tocado se centra en el modal.
+let _kbReady = false;
+function _watchKeyboard() {
+  if (_kbReady) return;
+  _kbReady = true;
+  const vv = window.visualViewport;
+  const ajustar = () => {
+    if (!vv) return;
+    const tapa = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    document.documentElement.style.setProperty('--kb', (tapa > 80 ? tapa : 0) + 'px');
+    document.documentElement.style.setProperty('--vvh', Math.round(vv.height) + 'px');
+  };
+  if (vv) { vv.addEventListener('resize', ajustar); vv.addEventListener('scroll', ajustar); ajustar(); }
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    if (!t || !t.matches || !t.matches('.modal-body input, .modal-body select, .modal-body textarea')) return;
+    setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) { /* nada */ } }, 320);
+  });
 }
 function closeModal() {
   const modal = document.getElementById('modal');
