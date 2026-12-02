@@ -203,6 +203,7 @@ async function logout() {
       PET_ID=null; Profile.data=null;
       localStorage.removeItem('pupcare_pet_id');
       if (typeof Assistant !== 'undefined') Assistant.clearAll();   // la conversación del asistente no queda en un dispositivo compartido
+      if (typeof Family !== 'undefined') Family._clearPending();     // ni una invitación familiar sin usar
     } finally { showLoading(false); }
   });
 }
@@ -256,8 +257,14 @@ async function initApp() {
         } else {
           localStorage.removeItem('pupcare_pet_id'); PET_ID=null; Profile.data=null;
         }
-      } catch(e) { console.error(e); PET_ID=savedId; }
-    } else {
+      } catch(e) {
+        console.error(e);
+        // Si te quitaron el acceso a una mascota compartida, se busca otra
+        if (e && e.code === 'permission-denied') { localStorage.removeItem('pupcare_pet_id'); PET_ID=null; Profile.data=null; }
+        else PET_ID=savedId;
+      }
+    }
+    if (!PET_ID) {
       try {
         const snap = await db.collection('pets')
           .where('ownerId','==',currentUser.uid).limit(1).get();
@@ -272,6 +279,14 @@ async function initApp() {
           PET_ID = demoPetId;
           Profile.data = { id: demoPetId, ...demoDoc.data() };
           localStorage.setItem('pupcare_pet_id', demoPetId);
+        } else if (typeof Family !== 'undefined') {
+          // Sin mascotas propias: una a la que te uniste como familiar
+          const shared = await Family.firstJoined();
+          if (shared) {
+            delete shared._shared;
+            PET_ID = shared.id; Profile.data = shared;
+            localStorage.setItem('pupcare_pet_id', PET_ID);
+          }
         }
       } catch(e) { console.error(e); }
     }
@@ -318,6 +333,9 @@ async function initApp() {
       return ['inicio','salud','comida','cuidados','album','perfil'].includes(v) ? v : 'inicio';
     })();
     await navigate(vistaInicial);
+
+    // Invitación familiar recibida por enlace (?join=…): se ofrece al entrar
+    if (typeof Family !== 'undefined') Family.checkPendingJoin();
 
   } catch(e) {
     console.error(e);
@@ -575,18 +593,28 @@ async function openPetSelector() {
       .where('ownerId', '==', currentUser.uid)
       .get();
 
-    if (snap.empty) {
+    // Mascotas de otras personas a las que te uniste (acceso familiar)
+    const famOn = typeof Family !== 'undefined' && !(typeof isDemoUser === 'function' && isDemoUser());
+    const shared = famOn ? await Family.loadJoinedPets() : [];
+    const joinRow = famOn ? `
+        <div class="pet-select-add" onclick="Family.openJoinFromSelector()">
+          <div class="pet-select-add-icon">${Icon.get('users', 20)}</div>
+          <div>Tengo un código de invitación</div>
+        </div>` : '';
+
+    if (snap.empty && !shared.length) {
       list.innerHTML = `
         <div class="pet-select-add" onclick="addNewPet()">
           <div class="pet-select-add-icon">+</div>
           <div>Agregar tu primera mascota</div>
-        </div>`;
+        </div>` + joinRow;
       return;
     }
 
-    // Ordenar por fecha de creación
-    const pets = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    // Propias primero (por fecha de creación) y después las compartidas
+    const pets = snap.docs.map(d => ({ id: d.id, ...d.data() })).concat(shared);
     pets.sort((a, b) => {
+      if (!!a._shared !== !!b._shared) return a._shared ? 1 : -1;
       const ta = a.createdAt?.toMillis?.() || 0;
       const tb = b.createdAt?.toMillis?.() || 0;
       return ta - tb;
@@ -596,7 +624,7 @@ async function openPetSelector() {
       <div class="pet-select-item ${p.id === PET_ID ? 'active' : ''}" onclick="switchPet('${p.id}')">
         <img class="pet-select-avatar" src="${p.photoUrl || 'assets/icons/paw.svg'}" alt="${sanitize(p.name)}">
         <div class="pet-select-info">
-          <div class="pet-select-name">${sanitize(p.name)}</div>
+          <div class="pet-select-name">${sanitize(p.name)}${p._shared ? ' <span class="pet-select-tag">Compartida</span>' : ''}</div>
           <div class="pet-select-breed">${sanitize(p.breed || 'Sin raza')}${p.birthDate ? ' · ' + calcAge(p.birthDate) : ''}</div>
         </div>
         ${p.id === PET_ID ? '<div class="pet-select-check">✓</div>' : ''}
@@ -605,7 +633,7 @@ async function openPetSelector() {
       <div class="pet-select-add" onclick="addNewPet()">
         <div class="pet-select-add-icon">+</div>
         <div>Agregar otra mascota</div>
-      </div>`;
+      </div>` + joinRow;
 
   } catch(e) {
     console.error('Error cargando mascotas:', e);
@@ -1245,7 +1273,7 @@ function checkTermsGate() {
       <h3 class="terms-title">Antes de empezar</h3>
       <p class="terms-text">Para usar PupCare necesitamos que conozcas y aceptes lo esencial:</p>
       <ul class="terms-list">
-        <li><span class="terms-li-ic">${Icon.get('lock',17)}</span><span><strong>Tus datos son tuyos</strong> — solo tú puedes ver la información de tus mascotas. No vendemos datos ni mostramos publicidad.</span></li>
+        <li><span class="terms-li-ic">${Icon.get('lock',17)}</span><span><strong>Tus datos son tuyos</strong> — solo tú (y las personas que tú invites como familiares) pueden ver la información de tus mascotas. No vendemos datos ni mostramos publicidad.</span></li>
         <li><span class="terms-li-ic">${Icon.get('sparkles',17)}</span><span>Las respuestas y análisis con <strong>IA son orientativos</strong> y no sustituyen a un veterinario. El <strong>asistente</strong> envía a la IA un resumen de los datos de tu mascota (sin tu correo ni fotos) cuando le preguntas.</span></li>
         <li><span class="terms-li-ic">${Icon.get('heart',17)}</span><span>PupCare es <strong>gratuito hoy</strong>. En el futuro podría existir una suscripción <strong>opcional</strong> para funciones avanzadas — nunca se cobrará nada sin tu acción explícita.</span></li>
       </ul>
@@ -1281,6 +1309,7 @@ async function acceptTerms() {
   }
   if (typeof haptic === 'function') haptic(10);
   showToast('¡Bienvenido a PupCare!', 'success');
+  if (typeof Family !== 'undefined') setTimeout(() => Family.checkPendingJoin(), 500);
 }
 
 

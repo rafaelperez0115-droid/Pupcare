@@ -127,6 +127,9 @@ const Profile = {
         </div>
       </div>
 
+      <!-- Familia (acceso familiar) -->
+      ${typeof Family !== 'undefined' ? Family.cardHTML(pet) : ''}
+
       <!-- Compartir / Descargar perfil -->
       <div class="card">
         <div class="petcard-row">
@@ -156,7 +159,9 @@ const Profile = {
       <div class="card" style="display:flex;flex-direction:column;gap:10px;">
         <button class="btn-outline btn-full" onclick="openPetSelector()">${Icon.get('paw',17)} Cambiar de mascota</button>
         <button class="btn-outline btn-full" onclick="addNewPet()">${Icon.get('plus',17)} Agregar otra mascota</button>
-        <button class="btn-outline btn-full" style="color:var(--danger);border-color:var(--danger);" onclick="Profile.deletePet()">${Icon.get('trash',17)} Eliminar esta mascota</button>
+        ${(typeof Family === 'undefined' || Family.isOwner(pet))
+          ? `<button class="btn-outline btn-full" style="color:var(--danger);border-color:var(--danger);" onclick="Profile.deletePet()">${Icon.get('trash',17)} Eliminar esta mascota</button>`
+          : `<button class="btn-outline btn-full" style="color:var(--danger);border-color:var(--danger);" onclick="Family.leave()">${Icon.get('logout',17)} Salir de esta mascota</button>`}
       </div>
     `;
 
@@ -166,6 +171,8 @@ const Profile = {
 
   async deletePet() {
     if (!PET_ID || !this.data) return;
+    // Solo el dueño puede eliminarla (un familiar puede salir de ella)
+    if (typeof Family !== 'undefined' && !Family.isOwner(this.data)) { showToast('Solo el dueño puede eliminar la mascota', 'info'); return; }
     const petName = this.data.name;
     showConfirm(
       `¿Eliminar a ${petName}?`,
@@ -175,7 +182,9 @@ const Profile = {
         try {
           // Eliminar el documento principal de la mascota (y su conversación guardada en este dispositivo)
           if (typeof Assistant !== 'undefined') Assistant.clearPet(PET_ID);
-          await db.collection('pets').doc(PET_ID).delete();
+          // Se borran también todos sus registros y su familia (antes quedaban sueltos)
+          if (typeof AccountDelete !== 'undefined' && AccountDelete.deletePetData) await AccountDelete.deletePetData(PET_ID);
+          else await db.collection('pets').doc(PET_ID).delete();
           showToast(`${petName} fue eliminada`, 'info');
 
           // Buscar otra mascota del usuario
@@ -183,11 +192,15 @@ const Profile = {
             .where('ownerId', '==', currentUser.uid)
             .limit(1).get();
 
-          if (!snap.empty) {
+          // La primera mascota propia; si no hay, una compartida contigo
+          let _next = snap.empty ? null : { id: snap.docs[0].id, ...snap.docs[0].data() };
+          if (!_next && typeof Family !== 'undefined') { _next = await Family.firstJoined(); if (_next) delete _next._shared; }
+
+          if (_next) {
             // Cambiar a la primera mascota disponible
-            PET_ID = snap.docs[0].id;
+            PET_ID = _next.id;
             localStorage.setItem('pupcare_pet_id', PET_ID);
-            this.data = { id: PET_ID, ...snap.docs[0].data() };
+            this.data = _next;
             updateHeaderPhoto(this.data.photoUrl);
             updatePetTitle(this.data.name);
             this.updateHeader();
@@ -462,6 +475,7 @@ const Profile = {
           Cancelar
         </button>` : ''}
       </div>
+      ${typeof Family !== 'undefined' ? Family.joinCardHTML() : ''}
     `;
   },
 

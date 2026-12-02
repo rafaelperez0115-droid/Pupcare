@@ -10,7 +10,7 @@ const AccountDelete = {
   COLLECTIONS: [
     'vaccines', 'dewormings', 'vetVisits', 'medications', 'behaviorNotes',
     'activities', 'care', 'photos', 'tasks', 'weightHistory', 'heightHistory',
-    'expenses', 'growthAnalysis', 'feedingPlan', 'feedingLog', 'diary',
+    'expenses', 'growthAnalysis', 'feedingPlan', 'feedingLog', 'diary', 'members',
   ],
 
   // ── Paso 1: advertencia y confirmación escrita ──
@@ -33,6 +33,7 @@ const AccountDelete = {
           <li>Todas tus mascotas y sus perfiles</li>
           <li>Todo el historial: vacunas, salud, peso, altura, actividades, gastos, análisis…</li>
           <li>El acceso a tus fotos desde la app</li>
+          <li>Tus invitaciones y el acceso familiar de tus mascotas</li>
           <li>Tus dispositivos registrados para notificaciones</li>
           <li>Tu cuenta de acceso (${sanitize(currentUser.email || '')})</li>
         </ul>
@@ -87,22 +88,40 @@ const AccountDelete = {
     }
   },
 
+  // Borra UNA mascota con todos sus registros (y su familia). Lotes de 400 para
+  // no pasar el límite de Firestore (500 operaciones por lote).
+  async deletePetData(petId) {
+    for (const col of this.COLLECTIONS) {
+      const items = await db.collection('pets').doc(petId).collection(col).get();
+      for (let i = 0; i < items.docs.length; i += 400) {
+        const batch = db.batch();
+        items.docs.slice(i, i + 400).forEach(d => batch.delete(d.ref));
+        await batch.commit();
+      }
+    }
+    await db.collection('pets').doc(petId).delete();
+  },
+
   // Borrar todas las mascotas, subcolecciones y tokens
   async _deleteAllData() {
     const uid = currentUser.uid;
 
+    // Mascotas de otras personas en las que eres familiar: salir de ellas
+    if (typeof Family !== 'undefined') {
+      for (const petId of await Family.joinedIds()) {
+        try { await db.collection('pets').doc(petId).collection('members').doc(uid).delete(); } catch (e) { /* ya no tenías acceso */ }
+      }
+    }
+
+    // Invitaciones pendientes que creaste
+    try {
+      const inv = await db.collection('invites').where('ownerId', '==', uid).get();
+      for (const d of inv.docs) { try { await d.ref.delete(); } catch (e) {} }
+    } catch (e) { /* sin invitaciones o sin conexión: no frena el borrado */ }
+
     // Mascotas y sus subcolecciones
     const pets = await db.collection('pets').where('ownerId', '==', uid).get();
-    for (const petDoc of pets.docs) {
-      for (const col of this.COLLECTIONS) {
-        const items = await db.collection('pets').doc(petDoc.id).collection(col).get();
-        if (items.empty) continue;
-        const batch = db.batch();
-        items.docs.forEach(d => batch.delete(d.ref));
-        await batch.commit();
-      }
-      await db.collection('pets').doc(petDoc.id).delete();
-    }
+    for (const petDoc of pets.docs) await this.deletePetData(petDoc.id);
 
     // Tokens de notificaciones
     const tokens = await db.collection('pushTokens').where('uid', '==', uid).get();
@@ -111,6 +130,9 @@ const AccountDelete = {
       tokens.docs.forEach(d => batch.delete(d.ref));
       await batch.commit();
     }
+
+    // Documento propio (términos aceptados y mascotas compartidas)
+    try { await db.collection('users').doc(uid).delete(); } catch (e) { /* no existía */ }
   },
 
   async _deleteAuthUser() {
@@ -120,6 +142,7 @@ const AccountDelete = {
   _cleanupLocal() {
     ['pupcare_pet_id', 'pupcare_push_token'].forEach(k => localStorage.removeItem(k));
     if (typeof Assistant !== 'undefined') Assistant.clearAll();
+    if (typeof Family !== 'undefined') Family._clearPending();
   },
 
   // ── Paso 3 (solo si Firebase lo exige): re-autenticación ──
