@@ -4644,3 +4644,68 @@ button:active:not(:disabled) {
   .ai-bar--wait .ai-bar-fill::after { animation: none; }
   .ai-bar-fill { transition: none; }
 }
+
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   FASE 4 · ÍCONOS SVG EN LUGAR DE EMOJIS
+   (Inicio, Salud, Comida, Cuidados, Álbum y avisos)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+
+/* Avisos emergentes: ícono por tipo + texto */
+.toast { display: flex; align-items: center; justify-content: center; gap: 9px; text-align: left; }
+.toast .toast-ic { flex-shrink: 0; }
+.toast span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Bienvenida guiada */
+.welcome-logo { color: var(--primary-light); }
+.welcome-logo .ui-icon { width: 50px; height: 50px; }
+.step-num .ui-icon { width: 15px; height: 15px; }
+.step-icon { display: grid; place-items: center; }
+.step-icon .ui-icon-badge { width: 42px; height: 42px; border-radius: 13px; }
+.step-status.done-label, .step-chevron { display: grid; place-items: center; flex-shrink: 0; }
+.demo-notice-head { display: flex; align-items: center; gap: 8px; }
+
+/* Clima */
+.weather-icon { display: grid; place-items: center; width: 48px; height: 48px; color: var(--primary-light); }
+.weather-activate .weather-icon { color: var(--text2); }
+
+/* Mensajes inteligentes y salud general */
+.smart-msg-icon { display: grid; place-items: center; }
+.smart-msg-icon .ui-icon-badge { width: 34px; height: 34px; border-radius: 10px; }
+.health-status-title { display: flex; align-items: center; gap: 7px; }
+
+/* Tareas */
+.task-icon, .completed-task-icon { color: var(--primary-light); }
+.completed-task-icon {
+  display: grid; place-items: center;
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--card2); color: var(--text2); filter: none;
+}
+.task-btn .ui-icon { width: 17px; height: 17px; }
+.priority-opt { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.prio-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text2); flex-shrink: 0; }
+.priority-opt.low  .prio-dot { background: var(--secondary); }
+.priority-opt.med  .prio-dot { background: var(--warning); }
+.priority-opt.high .prio-dot { background: var(--danger); }
+
+/* Resumen mensual y anual */
+.monthly-icon { display: grid; place-items: center; }
+.monthly-icon .ui-icon-badge { width: 36px; height: 36px; border-radius: 11px; }
+.annual-icon { display: flex; justify-content: center; margin-bottom: 6px; }
+.annual-icon .ui-icon-badge { width: 38px; height: 38px; border-radius: 12px; }
+.annual-highlight-icon, .annual-spent-icon { display: grid; place-items: center; }
+.annual-highlight-icon .ui-icon-badge { width: 38px; height: 38px; border-radius: 12px; }
+.annual-spent-icon .ui-icon-badge { width: 42px; height: 42px; border-radius: 13px; }
+.annual-spent .setting-arrow { display: grid; place-items: center; }
+
+/* Notas de comportamiento y medicamentos */
+.note-mood { display: grid; place-items: center; }
+.note-mood .ui-icon-badge { width: 44px; height: 44px; border-radius: 13px; }
+.mood-btn { display: inline-flex; align-items: center; gap: 7px; }
+.med-icon { display: grid; place-items: center; }
+.med-icon .ui-icon-badge { width: 42px; height: 42px; border-radius: 13px; }
+.med-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+
+/* Álbum: carga de foto */
+.load-icon { display: grid; place-items: center; margin-bottom: 12px; }
+.load-icon .ui-icon-badge { width: 56px; height: 56px; border-radius: 16px; }
