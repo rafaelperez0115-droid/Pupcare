@@ -119,6 +119,7 @@ const AccountDelete = {
 
   _cleanupLocal() {
     ['pupcare_pet_id', 'pupcare_push_token'].forEach(k => localStorage.removeItem(k));
+    if (typeof Assistant !== 'undefined') Assistant.clearAll();
   },
 
   // ── Paso 3 (solo si Firebase lo exige): re-autenticación ──

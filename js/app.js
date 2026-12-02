@@ -202,6 +202,7 @@ async function logout() {
       await auth.signOut();
       PET_ID=null; Profile.data=null;
       localStorage.removeItem('pupcare_pet_id');
+      if (typeof Assistant !== 'undefined') Assistant.clearAll();   // la conversación del asistente no queda en un dispositivo compartido
     } finally { showLoading(false); }
   });
 }
@@ -1229,7 +1230,7 @@ function showExitPill() {
 // Se muestra UNA vez a cada usuario nuevo (y de nuevo si los
 // términos cambian de versión). Bloquea hasta aceptar.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-const TERMS_VERSION = 'v2';
+const TERMS_VERSION = 'v3';
 
 function checkTermsGate() {
   if (localStorage.getItem('pupcare_terms_' + TERMS_VERSION)) return;
@@ -1245,7 +1246,7 @@ function checkTermsGate() {
       <p class="terms-text">Para usar PupCare necesitamos que conozcas y aceptes lo esencial:</p>
       <ul class="terms-list">
         <li><span class="terms-li-ic">${Icon.get('lock',17)}</span><span><strong>Tus datos son tuyos</strong> — solo tú puedes ver la información de tus mascotas. No vendemos datos ni mostramos publicidad.</span></li>
-        <li><span class="terms-li-ic">${Icon.get('sparkles',17)}</span><span>Los análisis con <strong>IA son orientativos</strong> y no sustituyen a un veterinario profesional.</span></li>
+        <li><span class="terms-li-ic">${Icon.get('sparkles',17)}</span><span>Las respuestas y análisis con <strong>IA son orientativos</strong> y no sustituyen a un veterinario. El <strong>asistente</strong> envía a la IA un resumen de los datos de tu mascota (sin tu correo ni fotos) cuando le preguntas.</span></li>
         <li><span class="terms-li-ic">${Icon.get('heart',17)}</span><span>PupCare es <strong>gratuito hoy</strong>. En el futuro podría existir una suscripción <strong>opcional</strong> para funciones avanzadas — nunca se cobrará nada sin tu acción explícita.</span></li>
       </ul>
       <button class="btn-outline btn-full terms-read" onclick="window.open('legal.html','_blank')">

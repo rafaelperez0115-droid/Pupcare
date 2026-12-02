@@ -115,6 +115,18 @@ const Profile = {
         </div>
       </div>
 
+      <!-- Asistente IA -->
+      <div class="card exp-card" onclick="Assistant.open()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Assistant.open();}">
+        <div class="exp-card-row">
+          <span class="exp-card-icon">${Icon.badge('sparkles','primary',22)}</span>
+          <div class="exp-card-info">
+            <div class="exp-card-title">Asistente IA</div>
+            <div class="exp-card-sub">Pregunta sobre la salud y el cuidado de ${sanitize(pet.name || 'tu mascota')}</div>
+          </div>
+          <span class="setting-arrow">›</span>
+        </div>
+      </div>
+
       <!-- Compartir / Descargar perfil -->
       <div class="card">
         <div class="petcard-row">
@@ -161,7 +173,8 @@ const Profile = {
       async () => {
         showLoading(true);
         try {
-          // Eliminar el documento principal de la mascota
+          // Eliminar el documento principal de la mascota (y su conversación guardada en este dispositivo)
+          if (typeof Assistant !== 'undefined') Assistant.clearPet(PET_ID);
           await db.collection('pets').doc(PET_ID).delete();
           showToast(`${petName} fue eliminada`, 'info');
 

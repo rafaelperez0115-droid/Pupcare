@@ -49,6 +49,20 @@ const Home = {
       <!-- 💡 Mensajes inteligentes -->
       <div id="smartMessages"></div>
 
+      <!-- Asistente IA -->
+      <div class="home-section">
+        <div class="card exp-card as-card" onclick="Assistant.open()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Assistant.open();}">
+          <div class="exp-card-row">
+            <span class="exp-card-icon">${Icon.badge('sparkles','primary',22)}</span>
+            <div class="exp-card-info">
+              <div class="exp-card-title">Pregúntale al asistente</div>
+              <div class="exp-card-sub">Dudas sobre ${sanitize(pet.name || 'tu mascota')}: salud, comida y ejercicio</div>
+            </div>
+            <span class="setting-arrow">›</span>
+          </div>
+        </div>
+      </div>
+
       <!-- C. Acciones rápidas -->
       ${this.quickActionsHTML()}
 
