@@ -91,6 +91,18 @@ const Profile = {
       </div>
 
       <!-- Gastos -->
+      <!-- Pasaporte digital -->
+      <div class="card exp-card passport-card" onclick="Passport.open()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Passport.open();}">
+        <div class="exp-card-row">
+          <span class="exp-card-icon">${Icon.badge('qr','primary',22)}</span>
+          <div class="exp-card-info">
+            <div class="exp-card-title">Pasaporte digital</div>
+            <div class="exp-card-sub">Carné de salud con código QR para el veterinario</div>
+          </div>
+          <span class="setting-arrow">›</span>
+        </div>
+      </div>
+
       <!-- Compartir / Descargar perfil -->
       <div class="card">
         <div class="petcard-row">
