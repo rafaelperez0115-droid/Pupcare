@@ -9,42 +9,36 @@ const Health = {
   },
   tab: 'vaccines',
 
+  TABS: [['vaccines', 'Vacunas'], ['dewormings', 'Desparasitación'], ['vetVisits', 'Veterinario'], ['medications', 'Medicinas'], ['behaviorNotes', 'Notas']],
+  _rows: [],   // filas del historial que se ve ahora (el detalle se abre por posición)
+
   async render() {
+    removeFAB();
     document.getElementById('view-salud').innerHTML = `
-      ${wellnessSwitchHTML('salud')}
-      <div class="sec-header"><h2 class="sec-title">Salud</h2></div>
-      <div class="sub-tabs">
-        <button class="sub-tab ${this.tab==='vaccines'?'active':''}"    onclick="Health.switchTab('vaccines')">${Icon.get('syringe',15)} Vacunas</button>
-        <button class="sub-tab ${this.tab==='dewormings'?'active':''}"  onclick="Health.switchTab('dewormings')">${Icon.get('bug',15)} Desparasitación</button>
-        <button class="sub-tab ${this.tab==='vetVisits'?'active':''}"   onclick="Health.switchTab('vetVisits')">${Icon.get('hospital',15)} Veterinario</button>
-        <button class="sub-tab ${this.tab==='medications'?'active':''}" onclick="Health.switchTab('medications')">${Icon.get('pill',15)} Medicamentos</button>
-        <button class="sub-tab ${this.tab==='behaviorNotes'?'active':''}" onclick="Health.switchTab('behaviorNotes')">${Icon.get('note',15)} Notas</button>
-      </div>
-      <div id="healthContent"></div>`;
-    this.setupFAB(this.tab);
+      <div class="health2">
+        ${wellnessSwitchHTML('salud')}
+        <div class="sub-tabs h2-tabs" role="tablist" aria-label="Secciones de salud">
+          ${this.TABS.map(([k, l]) => `<button class="sub-tab ${this.tab === k ? 'active' : ''}" role="tab" aria-selected="${this.tab === k}" data-tab="${k}" onclick="Health.switchTab('${k}')">${l}</button>`).join('')}
+        </div>
+        <div id="healthContent"></div>
+      </div>`;
+    const act = document.querySelector('.h2-tabs .sub-tab.active');
+    if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest', inline: 'center' });
     await this.loadTab(this.tab);
   },
 
-  // FAB: menú con escaneo IA en vacunas/desparasitación, simple en el resto
-  setupFAB(tab) {
-    removeFAB();
-    const escaneable = (tab === 'vaccines' || tab === 'dewormings');
-    if (escaneable && typeof addFABMenu === 'function') {
-      addFABMenu([
-        { icon:Icon.get('camera',22), label:'Escanear con IA', onClick:()=>ScanAI.start(tab) },
-        { icon:Icon.get('edit',22), label:'Registrar manual', onClick:()=>this.openForm(tab) },
-      ]);
-    } else {
-      addFAB(() => this.openForm(tab));
-    }
-  },
+  // Los botones viven ahora en el resumen de cada sección: sin "+" flotante
+  setupFAB() { removeFAB(); },
 
   async switchTab(tab) {
     this.tab = tab;
-    document.querySelectorAll('.sub-tab').forEach((b,i) =>
-      b.classList.toggle('active', i===['vaccines','dewormings','vetVisits','medications','behaviorNotes'].indexOf(tab))
-    );
-    this.setupFAB(tab);
+    document.querySelectorAll('.h2-tabs .sub-tab').forEach(b => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'center' });
+    });
+    removeFAB();
     await this.loadTab(tab);
   },
 
@@ -61,73 +55,204 @@ const Health = {
         medications:   { icon:'pill',     title:'Sin medicamentos registrados', text:'Aquí verás los tratamientos activos y los anteriores.', cta:'Añadir medicamento', action:"Health.openForm('medications')" },
         behaviorNotes: { icon:'note',     title:'Aún no hay notas', text:'Anota cambios de ánimo, comportamiento o síntomas para mostrárselos a tu veterinario.', cta:'Escribir primera nota', action:"Health.openForm('behaviorNotes')" },
       };
+      if (this.tab !== tab && document.querySelector('.h2-tabs')) return;   // se cambió de pestaña mientras cargaba
       if (snap.empty) {
+        this._rows = [];
         c.innerHTML = Empty.html(vacios[tab]);
         return;
       }
-      // Las vacunas se agrupan por fecha: una aplicación puede cubrir
-      // varias enfermedades (vacunas polivalentes).
-      if (tab === 'vaccines') {
-        c.innerHTML = this.renderVaccineGroups(snap.docs);
-        return;
-      }
-
-      c.innerHTML = snap.docs.map(doc => {
-        const d = doc.data();
-        if (tab==='dewormings')    return this.dewormCard(doc.id,d);
-        if (tab==='medications')   return this.medicationCard(doc.id,d);
-        if (tab==='behaviorNotes') return this.noteCard(doc.id,d);
-        return this.vetCard(doc.id,d);
-      }).join('');
+      const docs = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      const rows = tab === 'vaccines' ? this._vaccineRows(docs) : this._docRows(tab, docs);
+      this._rows = rows;
+      c.innerHTML = this.summaryHTML(tab, docs, rows) +
+        `<h3 class="h2-hist-title">Historial</h3>
+         <ul class="h2-list">${rows.map((r, i) => this.rowHTML(r, i)).join('')}</ul>`;
     } catch(e) { c.innerHTML='<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar</p>'; }
   },
 
-  // ── Agrupar vacunas por fecha de aplicación ──
-  // Una misma aplicación puede cubrir varias enfermedades (vacuna polivalente).
-  renderVaccineGroups(docs) {
+  // ── Ayudantes de fechas y estados ──
+  MESES: ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'],
+  _okDate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s); },
+  _days(s) { const t = new Date(); t.setHours(0,0,0,0); return Math.round((new Date(s + 'T00:00:00') - t) / 86400000); },
+  _cuando(days) {
+    if (days < 0) return days === -1 ? 'Venció ayer' : `Venció hace ${-days} días`;
+    if (days === 0) return 'Hoy';
+    if (days === 1) return 'Mañana';
+    return `En ${days} días`;
+  },
+  _nextBadge(nextDate) {
+    if (!this._okDate(nextDate)) return null;
+    const d = this._days(nextDate);
+    const tone = d < 0 ? 'danger' : d <= 15 ? 'warning' : 'ok';
+    return { text: d < 0 ? this._cuando(d) : 'Próxima: ' + formatDate(nextDate), tone };
+  },
+  _byDateDesc(a, b) { return String(b.date || '').localeCompare(String(a.date || '')); },
+
+  // Vacunas: una aplicación (misma fecha) puede cubrir varias enfermedades
+  _vaccineRows(docs) {
     const groups = {};
-    docs.forEach(doc => {
-      const d = doc.data();
-      const key = d.date || 'sin-fecha';
-      if (!groups[key]) groups[key] = [];
-      groups[key].push({ id: doc.id, ...d });
+    docs.forEach(d => { const k = d.date || 'sin-fecha'; (groups[k] = groups[k] || []).push(d); });
+    return Object.entries(groups).sort(([a], [b]) => b.localeCompare(a)).map(([date, items]) => {
+      const multi = items.length > 1;
+      const brand = (items.find(i => i.brand) || {}).brand || '';
+      const nextDate = (items.find(i => i.nextDate) || {}).nextDate || '';
+      const sub = [this._okDate(date) ? date.slice(0, 4) : 'Sin fecha', brand ? sanitize(brand) : '', multi ? `${items.length} enfermedades` : ''].filter(Boolean).join(' · ');
+      return { tab: 'vaccines', items, date: this._okDate(date) ? date : '', nextDate,
+        title: multi ? 'Vacuna polivalente' : sanitize(items[0].name || 'Vacuna'),
+        sub, chips: multi ? items.map(i => sanitize(i.name || '')) : [], badge: this._nextBadge(nextDate) };
     });
+  },
 
-    const sorted = Object.entries(groups).sort(([a],[b]) => b.localeCompare(a));
+  _docRows(tab, docs) {
+    const y = (s) => this._okDate(s) ? s.slice(0, 4) : '';
+    const join = (...p) => p.filter(Boolean).join(' · ');
+    return docs.map(d => {
+      if (tab === 'dewormings') return { tab, items: [d], date: d.date, nextDate: d.nextDate,
+        title: sanitize(d.product || 'Desparasitación'), sub: join(y(d.date), sanitize(d.type || '')), badge: this._nextBadge(d.nextDate) };
+      if (tab === 'vetVisits') return { tab, items: [d], date: d.date,
+        title: sanitize(d.reason || 'Visita'), sub: join(y(d.date), d.vet ? 'Dr. ' + sanitize(d.vet) : ''), extra: d.diagnosis ? sanitize(d.diagnosis) : '' };
+      if (tab === 'medications') {
+        const ended = this._okDate(d.endDate) && this._days(d.endDate) < 0;
+        const active = d.active !== false && !ended;
+        return { tab, items: [d], date: d.startDate || d.date, active,
+          title: sanitize(d.name || 'Medicamento'), sub: join(sanitize(d.dose || ''), sanitize(d.frequency || '')),
+          badge: active ? { text: 'Activo', tone: 'ok' } : { text: 'Finalizado', tone: 'muted' } };
+      }
+      const mi = Health.MOOD_ICONS[d.mood];
+      return { tab, items: [d], date: d.date, icon: mi ? mi[0] : 'note',
+        title: sanitize(d.mood || 'Nota'), sub: y(d.date), extra: d.text ? sanitize(d.text) : '', thumb: d.photoUrl || '' };
+    }).sort((a, b) => this._byDateDesc(a, b));
+  },
 
-    return sorted.map(([date, items]) => {
-      const brand    = items.find(i => i.brand)?.brand || '';
-      const nextDate = items.find(i => i.nextDate)?.nextDate || '';
-      const isMulti  = items.length > 1;
-
-      const diseases = items.map(i => `
-        <div class="vax-disease">
-          <span class="vax-disease-name">${sanitize(i.name)}</span>
-          <span class="vax-disease-actions">
-            <button class="btn-edit" onclick="event.stopPropagation();Health.edit('vaccines','${i.id}')" aria-label="Editar" title="Editar">${Icon.get('edit',17)}</button>
-            <button class="btn-delete" onclick="Health.delete('vaccines','${i.id}')" aria-label="Eliminar" title="Eliminar">${Icon.get('trash',17)}</button>
-          </span>
-        </div>`).join('');
-
-      return `
-        <div class="card stagger-item vax-group">
-          <div class="card-row">
-            <div class="card-icon">${Icon.badge('syringe','primary',22)}</div>
-            <div class="card-info">
-              <div class="card-title">
-                ${isMulti ? 'Vacuna polivalente' : sanitize(items[0].name)}
-                ${isMulti ? `<span class="vax-count">${items.length} enfermedades</span>` : ''}
-              </div>
-              <div class="card-sub">${date!=='sin-fecha'?formatDate(date):'Sin fecha'}${brand?' · '+sanitize(brand):''}</div>
-            </div>
-            ${!isMulti ? `
-              <button class="btn-edit" onclick="event.stopPropagation();Health.edit('vaccines','${Safe.id(items[0].id)}')" aria-label="Editar" title="Editar">${Icon.get('edit',17)}</button>
-              <button class="btn-delete" onclick="Health.delete('vaccines','${Safe.id(items[0].id)}')" aria-label="Eliminar" title="Eliminar">${Icon.get('trash',17)}</button>` : ''}
+  // ── Resumen de la sección: estado con ícono + texto (no solo color) ──
+  summaryHTML(tab, docs, rows) {
+    const nombres = { vaccines: 'vacuna', dewormings: 'desparasitación' };
+    let tone = 'primary', icon = 'shield', title = '', sub = '', hint = '';
+    const fechas = docs.map(d => d.date).filter(s => this._okDate(s)).sort();
+    const ultima = fechas.length ? fechas[fechas.length - 1] : '';
+    if (tab === 'vaccines' || tab === 'dewormings') {
+      const n = rows.length;
+      const cuenta = `${n} aplicaci${n === 1 ? 'ón' : 'ones'}`;
+      const futuras = docs.map(d => d.nextDate).filter(s => this._okDate(s) && this._days(s) >= 0).sort();
+      const vencidas = docs.some(d => this._okDate(d.nextDate) && this._days(d.nextDate) < 0);
+      if (futuras.length) {
+        const dd = this._days(futuras[0]);
+        if (dd <= 15) { tone = 'warning'; icon = 'bell'; title = dd === 0 ? 'Toca hoy' : dd === 1 ? 'Toca mañana' : `Próxima en ${dd} días`; }
+        else          { tone = 'success'; icon = 'shield'; title = 'Al día'; }
+        sub = `Próxima: ${formatDate(futuras[0])} · ${cuenta}`;
+      } else if (vencidas) {
+        tone = 'danger'; icon = 'alert'; title = 'Vencida'; sub = 'Consulta a tu veterinario y registra la nueva dosis';
+      } else {
+        tone = 'success'; icon = 'shield'; title = 'Al día';
+        sub = `${cuenta}${ultima ? ' · última el ' + formatDate(ultima) : ''}`;
+        const ult = rows.find(r => r.date === ultima) || rows[0];
+        const idEdit = ult && ult.items[0] && ult.items[0].id;
+        hint = `<div class="h2-hint">${Icon.get('info', 18)}<span>Sin fecha para la próxima ${nombres[tab]}</span>${idEdit ? `<button onclick="Health.edit('${tab}','${Safe.id(idEdit)}')">Añadir</button>` : ''}</div>`;
+      }
+    } else if (tab === 'vetVisits') {
+      tone = 'info'; icon = 'hospital'; title = `${docs.length} visita${docs.length === 1 ? '' : 's'}`;
+      sub = ultima ? 'Última: ' + formatDate(ultima) : 'Sin fechas registradas';
+    } else if (tab === 'medications') {
+      const act = rows.filter(r => r.active).length;
+      tone = act ? 'primary' : 'success'; icon = 'pill';
+      title = act ? `${act} en tratamiento` : 'Sin tratamiento activo';
+      sub = `${docs.length} registrado${docs.length === 1 ? '' : 's'}`;
+    } else {
+      tone = 'primary'; icon = 'note'; title = `${docs.length} nota${docs.length === 1 ? '' : 's'}`;
+      sub = ultima ? 'Última: ' + formatDate(ultima) : '';
+    }
+    const escanea = tab === 'vaccines' || tab === 'dewormings';
+    return `
+      <section class="h2-sum">
+        <div class="h2-sum-top">
+          <span class="h2-sum-ic is-${tone}">${Icon.get(icon, 24)}</span>
+          <div class="h2-sum-info">
+            <div class="h2-sum-title is-${tone}">${title}</div>
+            ${sub ? `<div class="h2-sum-sub">${sub}</div>` : ''}
           </div>
-          ${isMulti ? `<div class="vax-diseases">${diseases}</div>` : ''}
-          ${nextDate ? `<span class="badge badge-primary">${Icon.get('calendar',13)} Próxima: ${formatDate(nextDate)}</span>` : ''}
-        </div>`;
-    }).join('');
+        </div>
+        ${hint}
+        <div class="h2-sum-actions${escanea ? '' : ' is-single'}">
+          <button class="btn-primary" onclick="Health.openForm('${tab}')">${Icon.get('plus', 18)} Registrar</button>
+          ${escanea ? `<button class="h2-btn-soft" onclick="ScanAI.start('${tab}')">${Icon.get('camera', 18)} ${tab === 'vaccines' ? 'Escanear carnet' : 'Escanear'}</button>` : ''}
+        </div>
+      </section>`;
+  },
+
+  rowHTML(r, i) {
+    const ok = this._okDate(r.date);
+    const dt = ok ? new Date(r.date + 'T00:00:00') : null;
+    return `
+      <li><button class="h2-row stagger-item" onclick="Health.openDetail(${i})">
+        <span class="h2-row-date">${dt ? `<b>${dt.getDate()}</b><span>${this.MESES[dt.getMonth()]}</span>` : '<b>—</b>'}</span>
+        <span class="h2-row-main">
+          <span class="h2-row-title">${r.title}</span>
+          ${r.sub ? `<span class="h2-row-sub">${r.sub}</span>` : ''}
+          ${r.extra ? `<span class="h2-row-extra">${r.extra}</span>` : ''}
+          ${r.badge ? `<span class="h2-row-badge is-${r.badge.tone}">${r.badge.text}</span>` : ''}
+          ${r.chips && r.chips.length ? `<span class="h2-chips">${r.chips.map(c => `<span class="h2-chip">${c}</span>`).join('')}</span>` : ''}
+        </span>
+        ${r.thumb ? `<img class="h2-row-thumb" src="${Safe.url(thumbUrl(r.thumb, 160))}" alt="" loading="lazy">` : ''}
+        <span class="h2-row-go">${Icon.get('chevronRight', 18)}</span>
+      </button></li>`;
+  },
+
+  // ── Detalle al tocar un registro: aquí viven Editar y Eliminar ──
+  openDetail(i) {
+    const r = this._rows[i];
+    if (!r) return;
+    const tab = r.tab, d = r.items[0];
+    const f = (label, value, cls) => value ? `<div class="h2-field"><div class="h2-field-lab">${label}</div><div class="h2-field-val${cls ? ' ' + cls : ''}">${value}</div></div>` : '';
+    const fecha = (s) => this._okDate(s) ? formatDate(s) : '';
+    const next = (s) => this._okDate(s) ? fecha(s) : 'Sin fecha';
+    const nextCls = (s) => !this._okDate(s) ? 'is-warning' : this._days(s) < 0 ? 'is-danger' : '';
+    let fields = '', extra = '', acciones = '';
+    const del = (col, id, txt) => `<button class="h2-btn-danger" onclick="closeModal();Health.delete('${col}','${Safe.id(id)}')">${Icon.get('trash', 18)} ${txt}</button>`;
+    const edit = (col, id) => `<button class="btn-primary btn-full" onclick="Health.edit('${col}','${Safe.id(id)}')">${Icon.get('edit', 18)} Editar</button>`;
+
+    if (tab === 'vaccines') {
+      const brand = (r.items.find(x => x.brand) || {}).brand || '';
+      const notes = r.items.map(x => x.notes).filter(Boolean)[0] || '';
+      fields = f('Aplicada', fecha(r.date) || 'Sin fecha') + f('Próxima', next(r.nextDate), nextCls(r.nextDate)) + f('Marca', brand ? sanitize(brand) : '');
+      if (notes) extra += `<p class="h2-note">${sanitize(notes)}</p>`;
+      if (r.items.length > 1) {
+        extra += `<div class="h2-sec-lab">Protege contra</div><ul class="h2-dis">${r.items.map(x => `
+          <li><span>${sanitize(x.name || '')}</span>
+            <button class="h2-ic-btn" onclick="Health.edit('vaccines','${Safe.id(x.id)}')" aria-label="Editar ${Safe.attr(x.name || '')}">${Icon.get('edit', 17)}</button>
+            <button class="h2-ic-btn is-danger" onclick="closeModal();Health.delete('vaccines','${Safe.id(x.id)}')" aria-label="Eliminar ${Safe.attr(x.name || '')}">${Icon.get('trash', 17)}</button>
+          </li>`).join('')}</ul>`;
+        acciones = `<p class="h2-help">Toca el lápiz de cada enfermedad para cambiar su fecha, marca o próxima dosis.</p>`;
+      } else {
+        acciones = edit('vaccines', d.id) + del('vaccines', d.id, 'Eliminar vacuna');
+      }
+    } else if (tab === 'dewormings') {
+      fields = f('Aplicada', fecha(d.date) || 'Sin fecha') + f('Próxima', next(d.nextDate), nextCls(d.nextDate)) + f('Tipo', sanitize(d.type || ''));
+      if (d.notes) extra = `<p class="h2-note">${sanitize(d.notes)}</p>`;
+      acciones = edit(tab, d.id) + del(tab, d.id, 'Eliminar desparasitación');
+    } else if (tab === 'vetVisits') {
+      fields = f('Fecha', fecha(d.date)) + f('Veterinario', d.vet ? 'Dr. ' + sanitize(d.vet) : '') + f('Costo', d.cost ? '$' + sanitize(String(d.cost)) : '');
+      if (d.diagnosis) extra += `<div class="h2-sec-lab">Diagnóstico</div><p class="h2-note">${sanitize(d.diagnosis)}</p>`;
+      if (d.treatment) extra += `<div class="h2-sec-lab">Tratamiento</div><p class="h2-note">${sanitize(d.treatment)}</p>`;
+      acciones = edit(tab, d.id) + del(tab, d.id, 'Eliminar visita');
+    } else if (tab === 'medications') {
+      const left = this._okDate(d.endDate) ? this._days(d.endDate) : null;
+      fields = f('Estado', r.active ? 'Activo' : 'Finalizado', r.active ? 'is-success' : '') + f('Dosis', sanitize(d.dose || '')) + f('Frecuencia', sanitize(d.frequency || '')) +
+        f('Inicio', fecha(d.startDate)) + f('Fin', d.endDate ? fecha(d.endDate) + (left !== null && left >= 0 ? ` (${left === 0 ? 'hoy' : 'en ' + left + ' día' + (left === 1 ? '' : 's')})` : '') : 'Sin fecha');
+      if (d.notes) extra = `<div class="h2-sec-lab">Notas</div><p class="h2-note">${sanitize(d.notes)}</p>`;
+      acciones = edit(tab, d.id) + del(tab, d.id, 'Eliminar medicamento');
+    } else {
+      fields = f('Fecha', fecha(d.date)) + f('Ánimo', sanitize(d.mood || ''));
+      if (d.text) extra += `<p class="h2-note">${sanitize(d.text)}</p>`;
+      if (d.photoUrl) extra += `<img class="h2-photo" src="${Safe.url(optimizedUrl(d.photoUrl, 900))}" alt="Foto de la nota" loading="lazy">`;
+      acciones = edit(tab, d.id) + del(tab, d.id, 'Eliminar nota');
+    }
+    const titulo = String(r.title).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
+    openModal(titulo, `
+      <div class="h2-detail">
+        ${fields ? `<div class="h2-fields">${fields}</div>` : ''}
+        ${extra}
+        <div class="h2-detail-actions">${acciones}</div>
+      </div>`);
   },
 
   vaccineCard(id,d){ return `<div class="card stagger-item"><div class="card-row"><div class="card-icon">${Icon.badge('syringe','primary',22)}</div><div class="card-info"><div class="card-title">${sanitize(d.name)}</div><div class="card-sub">${formatDate(d.date)}${d.brand?' · '+sanitize(d.brand):''}</div></div><button class="btn-edit" onclick="event.stopPropagation();Health.edit('vaccines','${Safe.id(id)}')" aria-label="Editar" title="Editar">${Icon.get('edit',17)}</button><button class="btn-delete" onclick="Health.delete('vaccines','${Safe.id(id)}')" aria-label="Eliminar" title="Eliminar">${Icon.get('trash',17)}</button></div>${d.nextDate?`<span class="badge badge-primary">${Icon.get('calendar',13)} Próxima: ${formatDate(d.nextDate)}</span>`:''}</div>`; },
