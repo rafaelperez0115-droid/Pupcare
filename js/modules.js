@@ -428,7 +428,11 @@ const Album = {
     document.getElementById('view-album').innerHTML = `
       <div class="sec-header">
         <h2 class="sec-title">Álbum de ${Profile.data?.name||'tu mascota'}</h2>
-        <button class="btn-compare" onclick="Album.openCompare()">⚖️ Comparar</button>
+      </div>
+      <div class="album-tools" role="group" aria-label="Herramientas del álbum">
+        <button type="button" class="btn-compare" onclick="Album.openCompare()">${Icon.get('compare',16)} Comparar</button>
+        <button type="button" class="btn-compare" onclick="GrowthAI.showTimeline()">${Icon.get('timeline',16)} Línea de tiempo</button>
+        <button type="button" class="btn-compare" onclick="GrowthAI.showHistory()">${Icon.get('chart',16)} Análisis</button>
       </div>
       <input type="file" id="albumInput" accept="image/*" style="display:none" onchange="Album.handleUpload(event)">
       <div id="albumGrid">${skeletonAlbum(9)}</div>
@@ -495,7 +499,7 @@ const Album = {
             </div>
             ${hasPreviousMonth ? `
             <button class="btn-growth-ai" onclick="GrowthAI.analyze('${month}')">
-              🧠 Analizar crecimiento con IA
+              ${Icon.get('sparkles',17)} Analizar crecimiento con IA
             </button>` : ''}`;
         }).join('');
     } catch(e) {
@@ -654,16 +658,19 @@ const Album = {
     this._compareA = null;
     this._compareB = null;
 
-    // Ordenar fotos de más antigua a más reciente
+    // Ordenar de más antigua a más reciente por la FECHA de la foto (la que ve el usuario);
+    // si dos fotos tienen la misma fecha, desempata el orden en que se subieron.
     const sorted = [...this.photos].sort((a,b) => {
+      const da = a.date || '', db = b.date || '';
+      if (da !== db) return da < db ? -1 : 1;
       const ta = a.createdAt?.toMillis?.() || 0;
       const tb = b.createdAt?.toMillis?.() || 0;
       return ta - tb;
     });
 
-    openModal('⚖️ Comparar crecimiento', `
+    openModal('Comparar crecimiento', `
       <div class="compare-intro">
-        Selecciona dos fotos para verlas lado a lado y apreciar el cambio de ${sanitize(Profile.data?.name||'tu mascota')}.
+        Elige dos fotos y desliza para ver el cambio de ${sanitize(Profile.data?.name||'tu mascota')}.
       </div>
       <div class="compare-picker" id="comparePicker">
         ${sorted.map((p, i) => `
@@ -704,43 +711,26 @@ const Album = {
       const ready = this._compareA && this._compareB;
       btn.style.opacity = ready ? '1' : '0.5';
       btn.style.pointerEvents = ready ? 'auto' : 'none';
-      btn.textContent = ready ? '⚖️ Ver comparación' : 'Selecciona 2 fotos';
+      btn.innerHTML = ready ? Icon.get('compare',16) + ' Ver comparación' : 'Selecciona 2 fotos';
       btn.className = ready ? 'btn-primary btn-full' : 'btn-outline btn-full';
     }
   },
 
   showCompare() {
     if (!this._compareA || !this._compareB) return;
-    // Determinar cuál es más antigua por su posición en el picker
+    // El selector ya está ordenado de la foto más antigua a la más reciente (por fecha,
+    // y por orden de subida si la fecha es igual): la primera elegida es el "antes".
     const items = [...document.querySelectorAll('.compare-pick-item.selected')];
-    let urlA = this._compareA, urlB = this._compareB;
-    let dateA = '', dateB = '';
-    items.forEach(it => {
-      if (it.dataset.url === urlA) dateA = it.dataset.date;
-      if (it.dataset.url === urlB) dateB = it.dataset.date;
-    });
-    // Ordenar: A = más antigua, B = más reciente
-    if (dateA && dateB && dateA > dateB) {
-      [urlA, urlB] = [urlB, urlA];
-      [dateA, dateB] = [dateB, dateA];
-    }
+    if (items.length < 2) return;
+    const urlA = items[0].dataset.url, urlB = items[1].dataset.url;
+    const dateA = items[0].dataset.date || '', dateB = items[1].dataset.date || '';
 
     const result = document.getElementById('compareResult');
     if (!result) return;
-    result.innerHTML = `
-      <div class="compare-view">
-        <div class="compare-side">
-          <div class="compare-label">ANTES</div>
-          <img src="${optimizedUrl(urlA, 600)}" alt="Antes">
-          ${dateA ? `<div class="compare-date">${formatDate(dateA)}</div>` : ''}
-        </div>
-        <div class="compare-divider">→</div>
-        <div class="compare-side">
-          <div class="compare-label">DESPUÉS</div>
-          <img src="${optimizedUrl(urlB, 600)}" alt="Después">
-          ${dateB ? `<div class="compare-date">${formatDate(dateB)}</div>` : ''}
-        </div>
-      </div>`;
+    result.innerHTML = '<div class="compare-view">' + Compare.html({
+      before: { url: optimizedUrl(urlA, 900), label: 'Antes',   date: dateA ? formatDate(dateA) : '' },
+      after:  { url: optimizedUrl(urlB, 900), label: 'Después', date: dateB ? formatDate(dateB) : '' },
+    }) + '</div>';
     result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   },
 

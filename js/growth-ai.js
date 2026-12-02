@@ -1,117 +1,298 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// 🧠 growth-ai.js — Análisis de crecimiento con IA
+// 🧠 growth-ai.js — Crecimiento con IA (Fase 5)
+//
+// Principios:
+//  · El progreso es REAL: cada etapa se marca cuando ocurre (fotos cargadas, datos
+//    enviados, respuesta recibida). Nada avanza por un temporizador falso.
+//  · El informe separa lo OBSERVADO en las fotos, lo MEDIDO (peso/altura que registró
+//    el dueño), lo ESTIMADO visualmente y lo que NO SE PUEDE DETERMINAR.
+//  · Sin puntajes, sin "% de crecimiento" inventados y sin diagnósticos.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+// Error con código: permite mostrar un mensaje claro y decidir si ofrece "Reintentar".
+class GrowthError extends Error {
+  constructor(code, message, extra) {
+    super(message);
+    this.name = 'GrowthError';
+    this.code = code;
+    this.retry = !!(extra && extra.retry);
+    this.detail = (extra && extra.detail) || '';
+  }
+}
 
 const GrowthAI = {
 
   // ⚠️ URL de tu Worker de Cloudflare
   WORKER_URL: 'https://pupcare-ai.rafaelperez0115.workers.dev',
 
-  // ── Analizar un mes vs el mes anterior ──
+  TIMEOUT_MS: 90000,     // máximo de espera por la respuesta de la IA
+  MAX_PHOTOS: 3,         // fotos por mes (límite de tamaño de la solicitud)
+
+  STAGES: [
+    { id: 'preparing',  label: 'Preparando fotografías' },
+    { id: 'sending',    label: 'Enviando información' },
+    { id: 'analyzing',  label: 'Analizando imágenes' },
+    { id: 'generating', label: 'Generando resultados' },
+  ],
+
+  // Estados cualitativos (no son puntajes)
+  STATUS: {
+    'Normal':         { label: 'Crecimiento normal',   tone: 'success', icon: 'check',    hex: '#34D399' },
+    'Acelerado':      { label: 'Crecimiento acelerado', tone: 'warning', icon: 'activity', hex: '#FBBF24' },
+    'Lento':          { label: 'Crecimiento lento',    tone: 'info',    icon: 'info',     hex: '#60A5FA' },
+    'Estable':        { label: 'Estable',              tone: 'primary', icon: 'scale',    hex: '#A78BFA' },
+    'No concluyente': { label: 'No concluyente',       tone: 'neutral', icon: 'alert',    hex: '#B8B8CC' },
+  },
+  status(key) { return this.STATUS[key] || this.STATUS['No concluyente']; },
+
+  _current: null,        // análisis en curso { cancelled, done, xhr, stage, opts, … }
+  _lastMonth: null,      // para "Reintentar"
+  _waitTimer: null,
+  _cmp: null,            // fotos del comparador del informe
+  _tl: null,             // datos de la línea de tiempo
+
+  // ¿Sigue abierto el panel de progreso? (si el usuario lo cerró, avisamos con un aviso)
+  _alive() { return !!document.getElementById('aiProgress'); },
+
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // ▶️ ANALIZAR UN MES CONTRA EL ANTERIOR
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   async analyze(monthKey) {
     if (!PET_ID || !Profile.data) {
       showToast('Primero configura el perfil de tu mascota', 'error');
       return;
     }
-
-    // Abrir modal de carga inmersivo
-    openModal('🧠 Análisis de Crecimiento IA', `
-      <div class="growth-loading">
-        <div class="growth-loading-icon">🐾</div>
-        <div class="growth-loading-title">Analizando crecimiento...</div>
-        <div class="growth-loading-bar"><div class="growth-loading-fill" id="aiProgressBar"></div></div>
-        <div class="growth-loading-steps" id="aiSteps">
-          <div class="ai-step" data-step="0"><span class="ai-step-dot"></span> Cargando fotografías</div>
-          <div class="ai-step" data-step="1"><span class="ai-step-dot"></span> Comparando imágenes</div>
-          <div class="ai-step" data-step="2"><span class="ai-step-dot"></span> Detectando cambios corporales</div>
-          <div class="ai-step" data-step="3"><span class="ai-step-dot"></span> Generando informe</div>
-        </div>
-      </div>
-    `);
-    // Animar los pasos de progreso
-    this._startProgressAnimation();
+    if (this._current && !this._current.done) {
+      showToast('Ya hay un análisis en curso', 'info');
+      this._openProgress(this._current);
+      return;
+    }
+    const run = { monthKey, prevKey: this._prevKey(monthKey), cancelled: false, done: false, xhr: null, stage: null, opts: {} };
+    this._current = run;
+    this._lastMonth = monthKey;
+    this._openProgress(run);
 
     try {
-      // 1. Obtener fotos del mes actual y anterior
-      const [y, m] = monthKey.split('-').map(Number);
-      const prevDate = new Date(y, m - 2, 1); // mes anterior
-      const prevKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth()+1).padStart(2,'0')}`;
-
-      const allPhotos = Album.photos || [];
-      const currentPhotos = allPhotos.filter(p => (p.date||'').slice(0,7) === monthKey);
-      const previousPhotos = allPhotos.filter(p => (p.date||'').slice(0,7) === prevKey);
-
-      if (currentPhotos.length === 0) {
-        this.showError('No hay fotos en este mes para analizar.');
-        return;
+      const out = await this._run(run);
+      run.done = true;
+      this._clearWait();
+      if (run.cancelled) return;
+      if (this._alive()) {
+        this.showResult(out.result, out.monthKey, out.prevKey, false, out);
+      } else {
+        showToast('Análisis de ' + this.monthLabel(out.monthKey) + ' listo. Míralo en el historial.', 'success', 5200);
       }
-      if (previousPhotos.length === 0) {
-        this.showError(`No hay fotos del mes anterior (${this.monthLabel(prevKey)}) para comparar. El análisis de crecimiento necesita al menos un mes previo con fotos.`);
-        return;
-      }
-
-      // 2. Convertir imágenes a base64 (limitar a 3 por mes para no exceder límites)
-      const curImgs = await this.loadImages(currentPhotos.slice(0, 3));
-      const prevImgs = await this.loadImages(previousPhotos.slice(0, 3));
-
-      if (curImgs.length === 0 || prevImgs.length === 0) {
-        this.showError('No se pudieron cargar las imágenes. Verifica tu conexión.');
-        return;
-      }
-
-      // 3. Preparar datos del perro
-      const pet = Profile.data;
-      const petData = {
-        name:      pet.name,
-        breed:     pet.breed || 'desconocida',
-        ageMonths: pet.birthDate ? this.ageInMonths(pet.birthDate) : 0,
-        sex:       pet.sex || 'desconocido',
-        weight:    pet.currentWeight || 0,
-        weightUnit: pet.weightUnit || 'kg',
-      };
-
-      // 4. Llamar a la IA
-      const result = await this.callAI(petData, curImgs, prevImgs, monthKey, prevKey);
-
-      // 5. Guardar en Firestore
-      await this.saveAnalysis(monthKey, prevKey, result);
-
-      // 6. Mostrar resultado
-      this.showResult(result, monthKey, prevKey);
-
-    } catch(e) {
-      console.error('Error en análisis IA:', e);
-      let msg = 'Ocurrió un error al analizar. Intenta de nuevo.';
-      if (e.message && e.message.startsWith('GEMINI:')) {
-        const detail = e.message.replace('GEMINI:', '').trim();
-        if (detail.includes('API key') || detail.includes('API_KEY') || detail.includes('401') || detail.includes('403')) {
-          msg = 'La clave de Gemini no es válida o no tiene permisos. Verifica que la guardaste bien en Cloudflare (Secret: GEMINI_API_KEY).';
-        } else if (detail.includes('quota') || detail.includes('429') || detail.includes('RESOURCE_EXHAUSTED')) {
-          msg = 'Se alcanzó el límite gratuito de Gemini por hoy. Intenta mañana.';
-        } else if (detail.includes('not found') || detail.includes('404') || detail.includes('model')) {
-          msg = 'El modelo de IA no está disponible. Puede que tu clave necesite actualizarse.';
-        } else {
-          msg = 'Error de Gemini: ' + detail;
-        }
-      } else if (e.message && (e.message.includes('Failed to fetch') || e.message.includes('NetworkError') || e.message.includes('CORS'))) {
-        msg = 'No se pudo conectar con el Worker. Verifica que esté desplegado y la URL sea correcta.';
-      } else if (e instanceof SyntaxError) {
-        msg = 'La IA respondió pero el formato no se pudo procesar. Intenta de nuevo.';
-      }
-      this.showError(msg);
+    } catch (e) {
+      run.done = true;
+      this._clearWait();
+      if (run.cancelled || (e && e.code === 'cancelled')) return;
+      const err = this._toError(e);
+      console.error('Análisis IA:', err.code, err.message, err.detail || e);
+      if (this._alive()) this.showError(err);
+      else showToast(err.message, 'error', 5200);
     }
   },
 
-  // ── Cargar imágenes como base64 ──
-  async loadImages(photos) {
-    const results = [];
-    for (const p of photos) {
+  // Reintentar tras un error recuperable
+  retry() {
+    if (this._lastMonth) this.analyze(this._lastMonth);
+    else closeModal();
+  },
+
+  // Cancelar desde el panel de progreso
+  cancel() {
+    const r = this._current;
+    if (!r || r.done) { closeModal(); return; }
+    r.cancelled = true;
+    r.done = true;
+    if (r.xhr) { try { r.xhr.abort(); } catch (e) { /* nada */ } }
+    this._clearWait();
+    closeModal();
+    showToast('Análisis cancelado', 'info');
+  },
+
+  _check(run) { if (run.cancelled) throw new GrowthError('cancelled', 'Cancelado'); },
+
+  async _run(run) {
+    const { monthKey, prevKey } = run;
+    this._stage(run, 'preparing', { pct: 2, note: 'Buscando las fotos del álbum' });
+
+    // 1. Fotos de cada mes (mismo agrupamiento que muestra el álbum)
+    const all = await this._ensurePhotos();
+    this._check(run);
+    const cur  = all.filter(p => this._monthOf(p) === monthKey);
+    const prev = all.filter(p => this._monthOf(p) === prevKey);
+    if (!cur.length)  throw new GrowthError('no-photos', 'No hay fotos en este mes para analizar.');
+    if (!prev.length) throw new GrowthError('no-previous',
+      'No hay fotos de ' + this.monthLabel(prevKey) + ' para comparar. El análisis necesita fotos del mes anterior.');
+    const curSel = cur.slice(0, this.MAX_PHOTOS);
+    const prevSel = prev.slice(0, this.MAX_PHOTOS);
+
+    // 2. Cargar y reducir las fotos en paralelo (el avance es el número real de fotos listas)
+    const total = curSel.length + prevSel.length;
+    let done = 0;
+    const tick = () => {
+      done++;
+      this._stage(run, 'preparing', { pct: 2 + Math.round(23 * done / total), note: 'Foto ' + done + ' de ' + total });
+    };
+    const [prevImgs, curImgs] = await Promise.all([
+      this.loadImages(prevSel, tick),
+      this.loadImages(curSel, tick),
+    ]);
+    this._check(run);
+    if (!prevImgs.length || !curImgs.length) {
+      throw new GrowthError('images', 'No se pudieron cargar las fotos. Revisa tu conexión e inténtalo de nuevo.', { retry: true });
+    }
+
+    // 3. Medidas que registró el dueño (peso/altura), convertidas a kg y cm
+    const measured = await this._measurements(prevKey, monthKey);
+    this._check(run);
+
+    // 4. Enviar y esperar a la IA (etapas reales)
+    const pet = Profile.data;
+    const petData = {
+      name: pet.name, breed: pet.breed || 'desconocida', sex: pet.sex || 'desconocido',
+      ageMonthsPrev: pet.birthDate ? this.ageInMonthsAt(pet.birthDate, prevKey) : null,
+      ageMonthsCur:  pet.birthDate ? this.ageInMonthsAt(pet.birthDate, monthKey) : null,
+    };
+    const body = this.buildRequest(petData, prevImgs.map(i => i.b64), curImgs.map(i => i.b64), monthKey, prevKey, measured);
+    this._stage(run, 'sending', { pct: 25, note: 'Preparando el envío' });
+    const data = await this._post(body, run);
+    this._check(run);
+
+    // 5. Interpretar la respuesta
+    this._stage(run, 'generating', { pct: 92, note: 'Organizando el informe' });
+    const text = this._textFrom(data);
+    const result = this.normalizeResult(this.parseJSON(text));
+    const photos = { prev: prevImgs.map(i => i.url), cur: curImgs.map(i => i.url) };
+
+    // 6. Guardar en el historial
+    await this.saveAnalysis(monthKey, prevKey, result, photos, measured);
+    this._check(run);
+    this._stage(run, 'done', { pct: 100 });
+    return { result, monthKey, prevKey, photos, measured };
+  },
+
+  _toError(e) {
+    if (e instanceof GrowthError) return e;
+    if (e instanceof SyntaxError) return new GrowthError('parse', 'La IA respondió, pero el formato no se pudo leer. Inténtalo de nuevo.', { retry: true });
+    return new GrowthError('unknown', 'Ocurrió un error inesperado al analizar. Inténtalo de nuevo.', { retry: true, detail: e && e.message });
+  },
+
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // 🧭 PANEL DE PROGRESO (real)
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  progressHTML(run) {
+    const sub = this.monthTitle(run.prevKey) + ' → ' + this.monthTitle(run.monthKey);
+    return '<div class="ai-progress" id="aiProgress" role="status" aria-live="polite">' +
+      '<div class="ai-progress-top">' + Icon.badge('sparkles', 'primary', 26) +
+        '<div><h4 class="ai-progress-title">Analizando el crecimiento</h4>' +
+        '<p class="ai-progress-sub">' + sanitize(sub) + '</p></div></div>' +
+      '<div class="ai-bar" id="aiBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">' +
+        '<div class="ai-bar-fill" id="aiBarFill"></div></div>' +
+      '<ol class="ai-stages" id="aiStages">' +
+        this.STAGES.map(s =>
+          '<li class="ai-stage" data-stage="' + s.id + '">' +
+            '<span class="ai-stage-dot"></span>' +
+            '<span class="ai-stage-text"><span class="ai-stage-label">' + s.label + '</span>' +
+            '<span class="ai-stage-note" id="aiNote-' + s.id + '"></span></span></li>').join('') +
+      '</ol>' +
+      '<p class="ai-wait" id="aiWait" hidden></p>' +
+      '<button class="btn-outline btn-full" id="aiCancel" onclick="GrowthAI.cancel()">Cancelar</button>' +
+      '<p class="ai-hint">Puedes cerrar esta ventana: el análisis sigue y se guarda en el historial.</p>' +
+    '</div>';
+  },
+
+  _openProgress(run) {
+    openModal('Análisis de crecimiento', this.progressHTML(run));
+    if (run.stage) this._stage(run, run.stage, run.opts);
+  },
+
+  // Marca una etapa. id: preparing | sending | analyzing | generating | done
+  _stage(run, id, o) {
+    if (!run || run.cancelled) return;
+    o = o || {};
+    run.stage = id; run.opts = o;
+    const panel = document.getElementById('aiProgress');
+    if (!panel) return;
+
+    const order = this.STAGES.map(s => s.id);
+    const cur = id === 'done' ? order.length : order.indexOf(id);
+    panel.querySelectorAll('.ai-stage').forEach((li, i) => {
+      li.classList.toggle('done',   i < cur);
+      li.classList.toggle('active', i === cur);
+    });
+
+    const fill = document.getElementById('aiBarFill');
+    const bar  = document.getElementById('aiBar');
+    const pct  = Math.max(0, Math.min(100, o.pct == null ? 0 : o.pct));
+    if (fill) fill.style.width = pct + '%';
+    if (bar) {
+      bar.setAttribute('aria-valuenow', String(Math.round(pct)));
+      bar.classList.toggle('ai-bar--wait', id === 'analyzing');
+    }
+
+    if (o.note != null && id !== 'done') {
+      const n = document.getElementById('aiNote-' + id);
+      if (n) n.textContent = o.note;
+    }
+
+    // Etapa de espera: no se inventa avance; se muestra el tiempo real transcurrido
+    if (id === 'analyzing') this._startWait(run); else this._clearWait();
+  },
+
+  _startWait(run) {
+    if (this._waitTimer) return;
+    run.waitStart = run.waitStart || Date.now();
+    const paint = () => {
+      const w = document.getElementById('aiWait');
+      if (!w) return;
+      const s = Math.floor((Date.now() - run.waitStart) / 1000);
+      w.hidden = false;
+      w.textContent = 'Esperando la respuesta de la IA… ' + s + ' s';
+    };
+    paint();
+    this._waitTimer = setInterval(paint, 1000);
+  },
+  _clearWait() {
+    if (this._waitTimer) { clearInterval(this._waitTimer); this._waitTimer = null; }
+    const w = document.getElementById('aiWait');
+    if (w) w.hidden = true;
+  },
+
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // 🖼️ FOTOS
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // Mismo criterio de mes que el álbum (si una foto no trae fecha, cuenta como de hoy)
+  _monthOf(p) { return (p.date || '').slice(0, 7) || localISO().slice(0, 7); },
+
+  _prevKey(monthKey) {
+    const [y, m] = monthKey.split('-').map(Number);
+    const d = new Date(y, m - 2, 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  },
+
+  async _fetchPhotos(limit) {
+    const snap = await subRef('photos').orderBy('createdAt', 'desc').limit(limit).get();
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  async _ensurePhotos() {
+    if (typeof Album !== 'undefined' && Album.photos && Album.photos.length) return Album.photos;
+    return this._fetchPhotos(60);
+  },
+
+  // Carga fotos en paralelo (reducidas a 768 px). onEach se llama al terminar CADA una.
+  async loadImages(photos, onEach) {
+    const jobs = photos.map(async (p) => {
+      let out = null;
       try {
         const b64 = await this.urlToBase64(p.url);
-        if (b64) results.push(b64);
-      } catch(e) { console.warn('No se pudo cargar imagen:', e); }
-    }
-    return results;
+        if (b64) out = { b64, url: p.url };
+      } catch (e) { console.warn('No se pudo cargar imagen:', e); }
+      if (onEach) onEach();
+      return out;
+    });
+    return (await Promise.all(jobs)).filter(Boolean);
   },
 
   urlToBase64(url) {
@@ -121,488 +302,721 @@ const GrowthAI = {
       img.onload = () => {
         try {
           const canvas = document.createElement('canvas');
-          // Reducir tamaño para optimizar (máx 768px)
           const maxDim = 768;
           let w = img.width, h = img.height;
           if (w > h && w > maxDim) { h = h * maxDim / w; w = maxDim; }
           else if (h > maxDim) { w = w * maxDim / h; h = maxDim; }
           canvas.width = w; canvas.height = h;
           canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-          resolve(dataUrl.split(',')[1]); // solo el base64, sin prefijo
-        } catch(e) { reject(e); }
+          resolve(canvas.toDataURL('image/jpeg', 0.8).split(',')[1]);
+        } catch (e) { reject(e); }
       };
       img.onerror = reject;
-      img.src = url.includes('cloudinary')
-        ? url.replace('/upload/', '/upload/w_768,q_auto/')
-        : url;
+      img.src = url.includes('cloudinary') ? url.replace('/upload/', '/upload/w_768,q_auto/') : url;
     });
   },
 
-  // ── Llamar a la API de Claude ──
-  async callAI(petData, curImgs, prevImgs, monthKey, prevKey) {
-    // Prompt para Gemini
-    const promptText = `Eres un veterinario experto en crecimiento canino. Analiza el crecimiento de este perro comparando fotos de dos meses.
-
-DATOS DEL PERRO:
-- Nombre: ${petData.name}
-- Raza: ${petData.breed}
-- Edad: ${petData.ageMonths} meses
-- Sexo: ${petData.sex}
-- Peso: ${petData.weight} ${petData.weightUnit}
-
-Te muestro primero las fotos del MES ANTERIOR (${this.monthLabel(prevKey)}), luego las del MES ACTUAL (${this.monthLabel(monthKey)}).
-
-REGLAS ESTRICTAS:
-- NO diagnostiques enfermedades.
-- NO inventes información que no puedas observar en las fotos.
-- Indica claramente cuando algo sea una estimación visual.
-- Sé objetivo y alentador.
-
-Responde ÚNICAMENTE con un objeto JSON válido (sin markdown, sin backticks) con esta estructura exacta:
-{
-  "summary": "resumen general en 1-2 frases",
-  "growthStatus": "Normal|Acelerado|Lento|Estable",
-  "estimatedGrowthPercentage": número entero de 0 a 100,
-  "changesDetected": ["cambio 1", "cambio 2", "cambio 3"],
-  "comparison": {
-    "bodySize": "descripción breve",
-    "muscleDevelopment": "descripción breve",
-    "headGrowth": "descripción breve",
-    "chestDevelopment": "descripción breve",
-    "posture": "descripción breve",
-    "coat": "descripción breve",
-    "bodyCondition": "descripción breve"
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // 📏 MEDIDAS REGISTRADAS (peso / altura)
+  // Se guardan con su unidad; aquí se pasan SIEMPRE a kg y cm antes de enviarlas.
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  _series(docs, field, canon) {
+    const out = [];
+    docs.forEach(d => {
+      const x = d.data ? d.data() : d;
+      const raw = parseFloat(x[field]);
+      if (!(raw > 0)) return;
+      let date = x.date || '';
+      if (!date && x.recordedAt && x.recordedAt.toDate) { try { date = localISO(x.recordedAt.toDate()); } catch (e) { /* nada */ } }
+      if (!date) return;
+      const v = canon === 'kg' ? Units.weight(raw, x.unit, 'kg') : Units.height(raw, x.unit, 'cm');
+      if (isNaN(v)) return;
+      out.push({ date: String(date).slice(0, 10), v: Math.round(v * 10) / 10 });
+    });
+    return out.sort((a, b) => a.date.localeCompare(b.date));
   },
-  "recommendations": ["recomendación 1", "recomendación 2"]
-}`;
 
-    // Construir "parts" en el formato de Gemini
-    const parts = [];
-    parts.push({ text: promptText });
-    parts.push({ text: `\n=== FOTOS MES ANTERIOR (${this.monthLabel(prevKey)}) ===` });
-    prevImgs.forEach(b64 => {
-      parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
-    });
-    parts.push({ text: `\n=== FOTOS MES ACTUAL (${this.monthLabel(monthKey)}) ===` });
-    curImgs.forEach(b64 => {
-      parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
-    });
+  async _measurements(prevKey, monthKey) {
+    const out = { weight: { prev: null, cur: null }, height: { prev: null, cur: null }, weightSeries: [], heightSeries: [] };
+    try {
+      const [ws, hs] = await Promise.all([
+        subRef('weightHistory').orderBy('recordedAt', 'asc').get(),
+        subRef('heightHistory').orderBy('recordedAt', 'asc').get().catch(() => ({ docs: [] })),
+      ]);
+      const W = this._series(ws.docs, 'weight', 'kg');
+      const H = this._series(hs.docs, 'height', 'cm');
+      const inMonth = (arr, k) => arr.filter(r => r.date.slice(0, 7) === k);
+      const last = (arr, k) => { const a = inMonth(arr, k); return a.length ? a[a.length - 1].v : null; };
+      out.weightSeries = [...inMonth(W, prevKey), ...inMonth(W, monthKey)];
+      out.heightSeries = [...inMonth(H, prevKey), ...inMonth(H, monthKey)];
+      out.weight = { prev: last(W, prevKey), cur: last(W, monthKey) };
+      out.height = { prev: last(H, prevKey), cur: last(H, monthKey) };
+    } catch (e) { console.warn('No se pudieron leer las medidas:', e); }
+    return out;
+  },
 
-    // Llamar al Worker de Cloudflare (que reenvía a Gemini con la API key segura)
-    const response = await fetch(GrowthAI.WORKER_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: {
-          temperature: 0.4,
-          maxOutputTokens: 4000,
-          responseMimeType: "application/json",
-        },
-      }),
-    });
+  _hasMeasures(m) {
+    return !!(m && ((m.weight && (m.weight.prev != null || m.weight.cur != null)) || (m.height && (m.height.prev != null || m.height.cur != null))));
+  },
 
-    const data = await response.json();
-
-    // Si hubo error, mostrar el detalle real de Gemini
-    if (!response.ok || data.error) {
-      const detail = data.error?.message || data.error || `HTTP ${response.status}`;
-      console.error('Respuesta del Worker/Gemini:', JSON.stringify(data, null, 2));
-      throw new Error('GEMINI: ' + detail);
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // 📨 SOLICITUD A LA IA
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  buildRequest(pet, prevB64, curB64, monthKey, prevKey, measured) {
+    const mPrev = this.monthLabel(prevKey), mCur = this.monthLabel(monthKey);
+    const line = (arr, unit) => arr.map(r => '  · ' + r.date + ': ' + r.v + ' ' + unit).join('\n');
+    let medidas = 'No hay peso ni altura registrados en estos dos meses. No inventes ninguna medida.';
+    if (this._hasMeasures(measured)) {
+      medidas = '';
+      if (measured.weightSeries.length) medidas += '- Peso (kg):\n' + line(measured.weightSeries, 'kg') + '\n';
+      if (measured.heightSeries.length) medidas += '- Altura a la cruz (cm):\n' + line(measured.heightSeries, 'cm') + '\n';
+      medidas = medidas.trim();
     }
 
-    // Verificar si la respuesta fue bloqueada por filtros de seguridad
-    if (data.candidates?.[0]?.finishReason === 'SAFETY') {
-      throw new Error('La IA no pudo procesar estas imágenes. Intenta con otras fotos.');
+    const promptText = 'Eres un asistente de seguimiento de crecimiento canino. Comparas fotografías de dos meses del mismo perro y describes SOLO lo que se puede ver. No eres veterinario y no emites diagnósticos.\n\n' +
+'DATOS DEL PERRO (los dio el dueño):\n' +
+'- Nombre: ' + pet.name + '\n' +
+'- Raza: ' + pet.breed + '\n' +
+'- Sexo: ' + pet.sex + '\n' +
+'- Edad en ' + mPrev + ': ' + (pet.ageMonthsPrev == null ? 'desconocida' : pet.ageMonthsPrev + ' meses') + '\n' +
+'- Edad en ' + mCur + ': ' + (pet.ageMonthsCur == null ? 'desconocida' : pet.ageMonthsCur + ' meses') + '\n\n' +
+'MEDIDAS REGISTRADAS POR EL DUEÑO (datos MEDIDOS; no los cambies ni los contradigas):\n' + medidas + '\n\n' +
+'Te muestro primero las fotos de ' + mPrev + ' y después las de ' + mCur + '.\n\n' +
+'REGLAS ESTRICTAS:\n' +
+'1. NO diagnostiques enfermedades ni sugieras causas médicas.\n' +
+'2. NO uses porcentajes, puntajes ni cifras de crecimiento inventadas. No escribas el símbolo de porcentaje ni "/100".\n' +
+'3. Separa con claridad lo OBSERVADO en las fotos, lo MEDIDO (solo lo que aparece arriba) y lo ESTIMADO visualmente. Toda estimación debe indicar en qué se basa.\n' +
+'4. Si algo no se puede saber con fotos, ponlo en "cannotDetermine" en vez de adivinarlo.\n' +
+'5. Evalúa si las fotos son comparables (ángulo, distancia, luz, postura). Si no lo son, usa comparable=false y growthStatus="No concluyente".\n' +
+'6. No inventes medidas (peso, altura, longitud). Usa únicamente las medidas dadas arriba.\n' +
+'7. Tono objetivo, amable y sin alarmismo. Escribe en español.\n\n' +
+'Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni backticks) con esta estructura exacta:\n' +
+'{\n' +
+'  "summary": "resumen de 1 a 2 frases, solo con lo observable",\n' +
+'  "growthStatus": "Normal|Acelerado|Lento|Estable|No concluyente",\n' +
+'  "confidence": "alta|media|baja",\n' +
+'  "photoQuality": { "comparable": true, "notes": "qué tan comparables son las fotos" },\n' +
+'  "visualChanges": [ { "area": "zona del cuerpo", "change": "cambio observado", "certainty": "clara|probable|dudosa" } ],\n' +
+'  "proportions": "proporciones corporales observadas",\n' +
+'  "muscle": "desarrollo muscular observado",\n' +
+'  "coat": "pelaje observado",\n' +
+'  "measurementsNote": "cómo se relacionan las medidas registradas con lo que se ve (vacío si no hay medidas)",\n' +
+'  "estimates": [ { "item": "qué se estima", "value": "estimación cualitativa", "basis": "en qué te basas" } ],\n' +
+'  "cannotDetermine": ["lo que no se puede saber con estas fotos"],\n' +
+'  "conclusions": ["conclusión 1"],\n' +
+'  "recommendations": ["recomendación 1"]\n' +
+'}';
+
+    const parts = [{ text: promptText }];
+    parts.push({ text: '\n=== FOTOS DE ' + mPrev.toUpperCase() + ' (MES ANTERIOR) ===' });
+    prevB64.forEach(b64 => parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } }));
+    parts.push({ text: '\n=== FOTOS DE ' + mCur.toUpperCase() + ' (MES ACTUAL) ===' });
+    curB64.forEach(b64 => parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } }));
+
+    return {
+      contents: [{ parts }],
+      generationConfig: { temperature: 0.3, maxOutputTokens: 4000, responseMimeType: 'application/json' },
+    };
+  },
+
+  // Envío por XHR: así el progreso de subida es real (fetch no lo expone).
+  _post(body, run) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      run.xhr = xhr;
+      const timer = setTimeout(() => {
+        reject(new GrowthError('timeout', 'La IA tardó demasiado en responder. Inténtalo de nuevo en un momento.', { retry: true }));
+        try { xhr.abort(); } catch (e) { /* nada */ }
+      }, this.TIMEOUT_MS);
+      const end = () => clearTimeout(timer);
+
+      xhr.open('POST', this.WORKER_URL, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.responseType = 'text';
+
+      const payload = JSON.stringify(body);
+      const mb = (n) => (n / 1048576).toFixed(1);
+      if (xhr.upload) {
+        xhr.upload.onprogress = (e) => {
+          if (!e.lengthComputable) return;
+          this._stage(run, 'sending', { pct: 25 + Math.round(25 * e.loaded / e.total), note: mb(e.loaded) + ' de ' + mb(e.total) + ' MB' });
+        };
+        // Todo enviado: ahora solo queda esperar a la IA (no se inventa avance)
+        xhr.upload.onload = () => { if (run.stage !== 'generating') this._stage(run, 'analyzing', { pct: 50, note: 'La IA está comparando las fotos' }); };
+      }
+      // Llegaron las cabeceras de la respuesta: la IA ya terminó
+      xhr.onreadystatechange = () => {
+        if (xhr.readyState === 2) this._stage(run, 'generating', { pct: 90, note: 'Recibiendo el resultado' });
+      };
+      xhr.onload = () => {
+        end();
+        const text = xhr.responseText || '';
+        let data = null;
+        try { data = JSON.parse(text); } catch (e) { data = null; }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          if (!data) return reject(new GrowthError('parse', 'La IA respondió con un formato que no se pudo leer. Inténtalo de nuevo.', { retry: true, detail: text.slice(0, 200) }));
+          return resolve(data);
+        }
+        reject(this._httpError(xhr.status, data, text));
+      };
+      xhr.onerror = () => { end(); reject(new GrowthError('network', 'No se pudo conectar con el servicio de IA. Revisa tu conexión a internet.', { retry: true })); };
+      xhr.onabort = () => { end(); reject(run.cancelled ? new GrowthError('cancelled', 'Cancelado') : new GrowthError('timeout', 'La IA tardó demasiado en responder.', { retry: true })); };
+      xhr.send(payload);
+    });
+  },
+
+  // Traduce el error HTTP / de Gemini a un mensaje claro
+  _httpError(status, data, text) {
+    const raw = (data && data.error && (data.error.message || data.error)) || (text || '').slice(0, 200) || ('HTTP ' + status);
+    const detail = typeof raw === 'string' ? raw : JSON.stringify(raw);
+    if (status === 429 || /quota|RESOURCE_EXHAUSTED/i.test(detail)) {
+      return new GrowthError('quota', 'Se alcanzó el límite gratuito de la IA por hoy. Inténtalo mañana.', { detail });
     }
-    // Verificar si se truncó por límite de tokens
-    if (data.candidates?.[0]?.finishReason === 'MAX_TOKENS') {
-      throw new Error('El análisis fue muy largo. Intenta de nuevo.');
+    if (status === 401 || status === 403 || /API[_ ]?key/i.test(detail)) {
+      return new GrowthError('auth', 'El servicio de IA no está autorizado en este momento. Inténtalo más tarde.', { detail });
     }
+    if (status === 404 || /model.*(not found|unavailable)/i.test(detail)) {
+      return new GrowthError('model', 'El modelo de IA no está disponible por ahora. Inténtalo más tarde.', { detail });
+    }
+    if (status >= 500) {
+      return new GrowthError('upstream', 'El servicio de IA no respondió bien (error ' + status + '). Inténtalo de nuevo en un momento.', { retry: true, detail });
+    }
+    if (status === 400 || status === 413) {
+      return new GrowthError('request', 'La IA no pudo procesar la solicitud (las fotos pueden ser demasiado pesadas). Prueba con otras fotos.', { detail });
+    }
+    return new GrowthError('http', 'No se pudo completar el análisis (error ' + status + '). Inténtalo de nuevo.', { retry: true, detail });
+  },
 
-    // Extraer el texto de la respuesta de Gemini
-    const text = data.candidates?.[0]?.content?.parts
-      ?.map(p => p.text || '')
-      .join('') || '';
-
-    if (!text) throw new Error('Respuesta vacía de la IA');
-
-    // Parseo robusto: intentar varias estrategias
-    return this.parseJSON(text);
+  // Extrae el texto de la respuesta de Gemini y detecta bloqueos
+  _textFrom(data) {
+    if (data && data.error) throw this._httpError(200, data, '');
+    const cand = data && data.candidates && data.candidates[0];
+    const block = data && data.promptFeedback && data.promptFeedback.blockReason;
+    if (block || (cand && cand.finishReason === 'SAFETY')) {
+      throw new GrowthError('safety', 'La IA no pudo procesar estas fotos. Prueba con otras imágenes del álbum.');
+    }
+    if (cand && cand.finishReason === 'MAX_TOKENS') {
+      throw new GrowthError('truncated', 'La respuesta de la IA quedó incompleta. Inténtalo de nuevo.', { retry: true });
+    }
+    const text = ((cand && cand.content && cand.content.parts) || []).map(p => p.text || '').join('');
+    if (!text.trim()) throw new GrowthError('empty', 'La IA no devolvió ningún resultado. Inténtalo de nuevo.', { retry: true });
+    return text;
   },
 
   // ── Parseo robusto de JSON ──
   parseJSON(text) {
-    // 1. Limpiar backticks y markdown
-    let clean = text
-      .replace(/```json/gi, '')
-      .replace(/```/g, '')
-      .trim();
-
-    // 2. Intentar parsear directo
-    try {
-      return JSON.parse(clean);
-    } catch(e) { /* seguir intentando */ }
-
-    // 3. Extraer el bloque JSON entre la primera { y la última }
-    const firstBrace = clean.indexOf('{');
-    const lastBrace  = clean.lastIndexOf('}');
-    if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-      const jsonBlock = clean.slice(firstBrace, lastBrace + 1);
+    const clean = String(text).replace(/```json/gi, '').replace(/```/g, '').trim();
+    try { return JSON.parse(clean); } catch (e) { /* seguir */ }
+    const a = clean.indexOf('{'), b = clean.lastIndexOf('}');
+    if (a !== -1 && b > a) {
+      const block = clean.slice(a, b + 1);
+      try { return JSON.parse(block); } catch (e) { /* seguir */ }
       try {
-        return JSON.parse(jsonBlock);
-      } catch(e) { /* seguir */ }
-
-      // 4. Reparar problemas comunes (comas finales, comillas raras)
-      try {
-        const repaired = jsonBlock
-          .replace(/,\s*}/g, '}')      // coma antes de }
-          .replace(/,\s*]/g, ']')      // coma antes de ]
-          .replace(/[""]/g, '"')       // comillas tipográficas
-          .replace(/['']/g, "'");      // apóstrofes tipográficos
-        return JSON.parse(repaired);
-      } catch(e) { /* seguir */ }
+        return JSON.parse(block
+          .replace(/,\s*}/g, '}')
+          .replace(/,\s*]/g, ']')
+          .replace(/[“”]/g, '"')
+          .replace(/[‘’]/g, "'"));
+      } catch (e) { /* seguir */ }
     }
-
-    // Si todo falla, lanzar error con una muestra para depurar
-    console.error('Texto que no se pudo parsear:', text);
-    throw new SyntaxError('No se pudo interpretar la respuesta de la IA');
+    console.error('Texto que no se pudo interpretar:', text);
+    throw new GrowthError('parse', 'La IA respondió, pero el formato no se pudo leer. Inténtalo de nuevo.', { retry: true });
   },
 
-  // ── Guardar análisis en Firestore ──
-  async saveAnalysis(monthKey, prevKey, result) {
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // 🧹 NORMALIZAR EL RESULTADO (esquema 2)
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // Red de seguridad: si la IA ignora la regla y escribe porcentajes o "/100", se quitan.
+  cleanText(s) {
+    return String(s == null ? '' : s)
+      .replace(/(?:\b(?:un|el|del|de|en|al|alrededor de|aproximadamente|cerca de|casi|hasta)\s+)*[~≈+]?\d+(?:[.,]\d+)?\s?(?:%|por ciento)/gi, '')
+      .replace(/(?:\bde\s+)?\b\d+\s?\/\s?100\b/gi, '')
+      .replace(/\(\s*[,;·-]?\s*\)/g, '')
+      .replace(/\s+([,.;:])/g, '$1')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  },
+
+  normalizeResult(raw) {
+    raw = raw && typeof raw === 'object' ? raw : {};
+    const str = (v, max) => this.cleanText(typeof v === 'string' ? v : (v == null ? '' : String(v))).slice(0, max || 600);
+    const arr = (v) => Array.isArray(v) ? v : (v ? [v] : []);
+    const lvl = (v, ok, def) => { const s = String(v || '').toLowerCase().trim(); return ok.includes(s) ? s : def; };
+
+    const pq = raw.photoQuality && typeof raw.photoQuality === 'object' ? raw.photoQuality : {};
+    const comparable = pq.comparable !== false;
+
+    // Estado: se acepta sin importar mayúsculas; si las fotos no son comparables, no concluyente
+    let status = Object.keys(this.STATUS).find(k => k.toLowerCase() === String(raw.growthStatus || '').toLowerCase().trim()) || 'No concluyente';
+    if (!comparable) status = 'No concluyente';
+
+    const conf = String(raw.confidence || '').toLowerCase().trim();
+    const confidence = ['alta', 'media', 'baja'].includes(conf) ? conf : '';
+
+    const visualChanges = arr(raw.visualChanges).map(c => {
+      if (typeof c === 'string') return { area: '', change: str(c, 300), certainty: '' };
+      return { area: str(c && c.area, 60), change: str(c && c.change, 300), certainty: lvl(c && c.certainty, ['clara', 'probable', 'dudosa'], '') };
+    }).filter(c => c.change).slice(0, 8);
+
+    const estimates = arr(raw.estimates).map(e => {
+      if (typeof e === 'string') return { item: '', value: str(e, 200), basis: '' };
+      return { item: str(e && e.item, 80), value: str(e && e.value, 200), basis: str(e && e.basis, 240) };
+    }).filter(e => e.value || e.item).slice(0, 6);
+
+    const list = (v, n) => arr(v).map(x => str(x, 300)).filter(Boolean).slice(0, n);
+
+    const out = {
+      schema: 2,
+      summary: str(raw.summary, 500),
+      growthStatus: status,
+      confidence,
+      photoQuality: { comparable, notes: str(pq.notes, 300) },
+      visualChanges,
+      proportions: str(raw.proportions, 400),
+      muscle: str(raw.muscle, 400),
+      coat: str(raw.coat, 400),
+      measurementsNote: str(raw.measurementsNote, 400),
+      estimates,
+      cannotDetermine: list(raw.cannotDetermine, 8),
+      conclusions: list(raw.conclusions, 5),
+      recommendations: list(raw.recommendations, 6),
+    };
+    if (!out.summary && !out.visualChanges.length && !out.conclusions.length) {
+      throw new GrowthError('empty', 'La IA no devolvió un análisis útil. Inténtalo de nuevo.', { retry: true });
+    }
+    return out;
+  },
+
+  // Análisis guardados con la versión anterior (porcentaje, comparación fija)
+  fromLegacy(r) {
+    const c = (r && r.comparison) || {};
+    const rows = [['Tamaño corporal', c.bodySize], ['Crecimiento de cabeza', c.headGrowth], ['Desarrollo del pecho', c.chestDevelopment], ['Postura', c.posture], ['Condición corporal', c.bodyCondition]];
+    const changes = [];
+    (r.changesDetected || []).forEach(t => changes.push({ area: '', change: t, certainty: '' }));
+    rows.forEach(([area, v]) => { if (v) changes.push({ area, change: v, certainty: '' }); });
+    return {
+      schema: 2, legacy: true,
+      summary: r.summary || '',
+      growthStatus: r.growthStatus || 'No concluyente',
+      confidence: '',
+      photoQuality: { comparable: true, notes: '' },
+      visualChanges: changes,
+      proportions: '', muscle: c.muscleDevelopment || '', coat: c.coat || '',
+      measurementsNote: '', estimates: [], cannotDetermine: [], conclusions: [],
+      recommendations: r.recommendations || [],
+    };
+  },
+
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // 💾 HISTORIAL
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  async saveAnalysis(monthKey, prevKey, result, photos, measured) {
     try {
-      await subRef('growthAnalysis').add({
+      const ref = await subRef('growthAnalysis').add({
+        schema: 2,
         month: monthKey,
         previousMonth: prevKey,
-        growthPercentage: result.estimatedGrowthPercentage || 0,
-        growthStatus: result.growthStatus || 'Normal',
+        growthStatus: result.growthStatus,
+        confidence: result.confidence || '',
         summary: result.summary || '',
         fullResult: JSON.stringify(result),
+        photos: JSON.parse(JSON.stringify(photos || { prev: [], cur: [] })),
+        measured: JSON.parse(JSON.stringify(measured || {})),
         createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       });
-    } catch(e) { console.warn('No se pudo guardar el análisis:', e); }
-  },
-
-  // ── Mostrar resultado ──
-  // ── Animación de pasos de progreso (pantalla de carga inmersiva) ──
-  _startProgressAnimation() {
-    let step = 0;
-    const bar = document.getElementById('aiProgressBar');
-    const activateStep = (i) => {
-      const el = document.querySelector(`.ai-step[data-step="${i}"]`);
-      if (el) el.classList.add('active');
-      const prev = document.querySelector(`.ai-step[data-step="${i-1}"]`);
-      if (prev) { prev.classList.remove('active'); prev.classList.add('done'); }
-      if (bar) bar.style.width = `${25 * (i + 1)}%`;
-    };
-    activateStep(0);
-    this._progressTimer = setInterval(() => {
-      step++;
-      if (step > 3) { clearInterval(this._progressTimer); return; }
-      activateStep(step);
-    }, 1400);
-  },
-
-  _stopProgressAnimation() {
-    if (this._progressTimer) { clearInterval(this._progressTimer); this._progressTimer = null; }
-  },
-
-  showResult(r, monthKey, prevKey, fromHistory = false) {
-    this._stopProgressAnimation();
-    const statusColor = {
-      'Normal': 'var(--secondary)', 'Acelerado': 'var(--warning)',
-      'Lento': 'var(--info)', 'Estable': 'var(--primary)',
-    }[r.growthStatus] || 'var(--secondary)';
-
-    const comp = r.comparison || {};
-    const compRows = [
-      ['Tamaño corporal', comp.bodySize],
-      ['Desarrollo muscular', comp.muscleDevelopment],
-      ['Crecimiento de cabeza', comp.headGrowth],
-      ['Desarrollo del pecho', comp.chestDevelopment],
-      ['Postura', comp.posture],
-      ['Pelaje', comp.coat],
-      ['Condición corporal', comp.bodyCondition],
-    ].filter(([,v]) => v);
-
-    // Calcular puntaje de salud/desarrollo (0-100) a partir del crecimiento
-    const growthPct = r.estimatedGrowthPercentage || 0;
-    let score, scoreLabel;
-    if (r.growthStatus === 'Normal' || r.growthStatus === 'Acelerado') {
-      score = Math.min(100, 75 + Math.round(growthPct * 0.6));
-      scoreLabel = 'Excelente';
-    } else if (r.growthStatus === 'Estable') {
-      score = 80; scoreLabel = 'Bueno';
-    } else {
-      score = 65; scoreLabel = 'Regular';
+      return ref.id;
+    } catch (e) {
+      console.warn('No se pudo guardar el análisis:', e);
+      showToast('El análisis se hizo, pero no se pudo guardar en el historial', 'info', 4500);
+      return null;
     }
-    if (score >= 90) scoreLabel = 'Excelente';
-    else if (score >= 75) scoreLabel = 'Muy bueno';
-    else if (score >= 60) scoreLabel = 'Bueno';
+  },
 
-    // Métricas destacadas (tarjetas)
-    const metrics = [
-      { label:'Crecimiento', value:`+${growthPct}%`, sub:'vs análisis anterior', color:'var(--primary)' },
-    ];
-    if (comp.muscleDevelopment) metrics.push({ label:'Masa muscular', value:'✓', sub:'desarrollo detectado', color:'var(--secondary)' });
-    if (comp.coat) metrics.push({ label:'Pelaje', value:'✓', sub:'evaluado', color:'var(--info)' });
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // 📄 INFORME (tarjetas)
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  _tag(kind) {
+    const T = {
+      observed: ['src-observed', 'Observado en fotos'],
+      measured: ['src-measured', 'Medido · registrado por ti'],
+      estimate: ['src-estimate', 'Estimación visual'],
+      unknown:  ['src-unknown',  'No determinable'],
+      ai:       ['src-ai',       'Comentario de la IA'],
+    };
+    const t = T[kind];
+    return t ? '<span class="src-tag ' + t[0] + '">' + t[1] + '</span>' : '';
+  },
 
-    // Guardar los datos para poder generar el reporte compartible
+  _card(title, icon, tone, body, tag, cls) {
+    return '<section class="rep-card' + (cls ? ' ' + cls : '') + '">' +
+      '<header class="rep-head">' + Icon.badge(icon, tone, 18) + '<h4 class="rep-title">' + title + '</h4>' + (tag ? this._tag(tag) : '') + '</header>' +
+      body + '</section>';
+  },
+
+  _chip(label, tone, icon) {
+    return '<span class="ui-chip ui-chip--' + (tone === 'neutral' ? 'plain' : tone) + '">' + (icon ? Icon.get(icon, 13) : '') + sanitize(label) + '</span>';
+  },
+
+  // Peso/altura en la unidad que el usuario tiene elegida
+  _fmtM(kind, v) {
+    const unit = kind === 'weight' ? Units.prefWeight() : Units.prefHeight();
+    const x = kind === 'weight' ? Units.weight(v, 'kg', unit) : Units.height(v, 'cm', unit);
+    return { n: x, text: Units.fmt(x) + ' ' + unit, unit };
+  },
+  _delta(kind, a, b) {
+    const unit = kind === 'weight' ? Units.prefWeight() : Units.prefHeight();
+    const f = kind === 'weight' ? Units.weight.bind(Units) : Units.height.bind(Units);
+    const d = f(b, kind === 'weight' ? 'kg' : 'cm', unit) - f(a, kind === 'weight' ? 'kg' : 'cm', unit);
+    return (d > 0.049 ? '+' : d < -0.049 ? '−' : '') + Units.fmt(Math.abs(d)) + ' ' + unit;
+  },
+
+  measuredCard(m, monthKey, prevKey, note) {
+    if (!this._hasMeasures(m)) {
+      return this._card('Medidas registradas', 'ruler', 'info',
+        '<p class="rep-muted">No hay peso ni altura registrados en ' + sanitize(this.monthLabel(prevKey)) + ' ni en ' + sanitize(this.monthLabel(monthKey)) +
+        '. Si los registras, aparecerán aquí como datos medidos.</p>', 'measured');
+    }
+    const row = (label, kind, pair) => {
+      if (!pair || (pair.prev == null && pair.cur == null)) return '';
+      if (pair.prev != null && pair.cur != null) {
+        return '<div class="med-row"><span class="med-name">' + label + '</span>' +
+          '<span class="med-val">' + this._fmtM(kind, pair.prev).text + ' <span class="med-arrow">→</span> ' + this._fmtM(kind, pair.cur).text + '</span>' +
+          '<span class="med-delta">' + this._delta(kind, pair.prev, pair.cur) + '</span></div>';
+      }
+      const k = pair.cur != null ? monthKey : prevKey;
+      const v = pair.cur != null ? pair.cur : pair.prev;
+      return '<div class="med-row"><span class="med-name">' + label + '</span>' +
+        '<span class="med-val">' + this._fmtM(kind, v).text + '</span>' +
+        '<span class="med-delta med-delta--na">solo en ' + sanitize(this.monthLabel(k)) + '</span></div>';
+    };
+    return this._card('Medidas registradas', 'ruler', 'info',
+      '<div class="med-list">' + row('Peso', 'weight', m.weight) + row('Altura a la cruz', 'height', m.height) + '</div>' +
+      (note ? '<div class="rep-aside">' + this._tag('ai') + '<p>' + sanitize(note) + '</p></div>' : ''), 'measured');
+  },
+
+  // Línea corta para el reporte compartible
+  _measuredLine(m) {
+    if (m && m.weight && m.weight.prev != null && m.weight.cur != null) return this._delta('weight', m.weight.prev, m.weight.cur);
+    if (m && m.height && m.height.prev != null && m.height.cur != null) return this._delta('height', m.height.prev, m.height.cur);
+    return '';
+  },
+
+  // ── Comparador antes/después del informe ──
+  compareBlock(photos) {
+    const p = photos && photos.prev && photos.cur ? photos : null;
+    if (!p || !p.prev.length || !p.cur.length) return '';
+    this._cmp = { prev: p.prev, cur: p.cur, bi: 0, ai: 0 };
+    return this._card('Antes y después', 'compare', 'primary', '<div id="repCompare">' + this._compareInner() + '</div>', 'observed', 'rep-card--cmp');
+  },
+  _compareInner() {
+    const c = this._cmp;
+    if (!c) return '';
+    const thumbs = (list, side, sel) => list.length < 2 ? '' :
+      '<div class="cmp-thumbs" aria-label="' + (side === 'b' ? 'Fotos de antes' : 'Fotos de después') + '">' +
+      list.map((u, i) => '<button type="button" class="cmp-thumb' + (i === sel ? ' active' : '') + '" onclick="GrowthAI.pickCompare(\'' + side + '\',' + i + ')">' +
+        '<img src="' + thumbUrl(u, 120) + '" alt="Foto ' + (i + 1) + '"></button>').join('') + '</div>';
+    return Compare.html({
+      before: { url: optimizedUrl(c.prev[c.bi], 900), label: 'Antes', date: this.monthTitle(this._cmpPrevKey) },
+      after:  { url: optimizedUrl(c.cur[c.ai], 900),  label: 'Después', date: this.monthTitle(this._cmpCurKey) },
+    }) + '<div class="cmp-picks">' + thumbs(c.prev, 'b', c.bi) + thumbs(c.cur, 'a', c.ai) + '</div>';
+  },
+  pickCompare(side, i) {
+    if (!this._cmp) return;
+    if (side === 'b') this._cmp.bi = i; else this._cmp.ai = i;
+    const host = document.getElementById('repCompare');
+    if (host) host.innerHTML = this._compareInner();
+  },
+
+  // Resumen del análisis del mes anterior (si existe), para ver la evolución
+  async _fillPrevious(prevKey, monthKey) {
+    try {
+      const snap = await subRef('growthAnalysis').where('month', '==', prevKey).get();
+      const slot = document.getElementById('repPrev');
+      if (!slot || snap.empty) return;
+      const docs = snap.docs.map(d => d.data()).sort((a, b) => ((b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0) - (a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0)));
+      const a = docs[0];
+      const st = this.status(a.growthStatus);
+      slot.innerHTML = this._card('Análisis del mes anterior', 'timeline', 'primary',
+        '<div class="prev-row"><span class="prev-month">' + sanitize(this.monthTitle(prevKey)) + '</span>' + this._chip(st.label, st.tone, st.icon) + '</div>' +
+        (a.summary ? '<p class="rep-muted prev-sum">' + sanitize(a.summary) + '</p>' : ''), '');
+    } catch (e) { /* es opcional */ }
+  },
+
+  showResult(r, monthKey, prevKey, fromHistory, extra) {
+    this._clearWait();
+    extra = extra || {};
+    r = r && r.schema === 2 ? r : this.fromLegacy(r || {});
+    const st = this.status(r.growthStatus);
+    const measured = extra.measured || null;
+    this._cmpPrevKey = prevKey; this._cmpCurKey = monthKey;
+
+    const confMap = { alta: 'Confianza alta', media: 'Confianza media', baja: 'Confianza baja' };
+    const confTone = { alta: 'success', media: 'warning', baja: 'danger' };
+
+    // Reporte compartible (sin puntaje ni porcentaje)
     if (typeof ShareReport !== 'undefined') {
+      const photoCount = extra.photos ? ((extra.photos.prev || []).length + (extra.photos.cur || []).length) : 0;
       ShareReport.remember({
-        score, scoreLabel, growthPct,
+        statusLabel: st.label, statusHex: st.hex, confidence: r.confidence || '',
         summary: r.summary || '',
-        monthLabel: `${this.monthLabel(prevKey)} → ${this.monthLabel(monthKey)}`,
-        statusHex: score >= 85 ? '#34d399' : score >= 60 ? '#fbbf24' : '#f87171',
+        monthLabel: this.monthLabel(prevKey) + ' → ' + this.monthLabel(monthKey),
+        measuredLine: this._measuredLine(measured), photoCount,
       });
     }
 
-    openModal('🧠 Análisis de Crecimiento', `
-      <div class="growth-result">
-        <!-- Resultado con modelo de crecimiento estilo premium -->
-        <div class="growth-section-title" style="margin-top:4px;">Resultado del análisis</div>
-        <div class="growth-scan-card">
-          <div class="growth-scan-left">
-            <div class="growth-scan-score" style="color:${statusColor};">${score}<span class="growth-scan-max">/100</span></div>
-            <div class="growth-scan-label" style="color:${statusColor};">${scoreLabel}</div>
-          </div>
-          <div class="growth-scan-dog">
-            ${(typeof GrowthModels !== 'undefined')
-              ? GrowthModels.render(this.ageInMonthsAt(Profile.data?.birthDate, monthKey), score>=85?'#e879f9':score>=60?'#fbbf24':'#f87171', comp)
-              : ''}
-          </div>
-        </div>
-        ${(typeof GrowthModels !== 'undefined')
-          ? GrowthModels.renderStageBar(this.ageInMonthsAt(Profile.data?.birthDate, monthKey))
-          : ''}
+    // 1. Estado + resumen
+    const head = '<section class="rep-hero">' +
+      '<div class="rep-hero-top">' + this._chip(st.label, st.tone, st.icon) +
+        (r.confidence ? this._chip(confMap[r.confidence], confTone[r.confidence]) : '') + '</div>' +
+      '<div class="rep-months">' + Icon.get('calendar', 15) + ' ' + sanitize(this.monthTitle(prevKey)) + ' → ' + sanitize(this.monthTitle(monthKey)) + '</div>' +
+      (r.summary ? '<p class="rep-summary">' + sanitize(r.summary) + '</p>' : '') +
+      (r.growthStatus === 'No concluyente' && r.photoQuality && r.photoQuality.notes ? '<p class="rep-muted">' + sanitize(r.photoQuality.notes) + '</p>' : '') +
+      (r.legacy ? '<p class="rep-legacy">' + Icon.get('info', 14) + ' Este análisis se hizo con una versión anterior de PupCare. Ya no se muestran las cifras aproximadas que incluía, porque eran estimaciones visuales y no mediciones.</p>' : '') +
+    '</section>';
 
-        <!-- Etiquetas de evaluación -->
-        <div class="growth-scan-tags">
-          ${comp.muscleDevelopment ? `<div class="scan-tag"><span class="scan-tag-name">Desarrollo muscular</span><span class="scan-tag-val" style="color:${statusColor};">${scoreLabel}</span></div>` : ''}
-          <div class="scan-tag"><span class="scan-tag-name">Crecimiento</span><span class="scan-tag-val" style="color:${statusColor};">+${growthPct}%</span></div>
-          ${comp.bodyCondition ? `<div class="scan-tag"><span class="scan-tag-name">Condición corporal</span><span class="scan-tag-val" style="color:${statusColor};">${scoreLabel}</span></div>` : ''}
-        </div>
+    // 2. Antes / después
+    const cmp = this.compareBlock(extra.photos);
 
-        <!-- Resumen del análisis -->
-        <div class="growth-section-title">Resumen del análisis</div>
-        <div class="growth-summary">${sanitize(r.summary||'')}</div>
+    // 3. Observado
+    const obsRows = r.visualChanges.map(c =>
+      '<li class="obs-item"><div class="obs-main">' + (c.area ? '<strong>' + sanitize(c.area) + ':</strong> ' : '') + sanitize(c.change) + '</div>' +
+      (c.certainty ? '<span class="obs-cert obs-cert--' + c.certainty + '">' + (c.certainty === 'clara' ? 'Clara' : c.certainty === 'dudosa' ? 'Dudosa' : 'Probable') + '</span>' : '') + '</li>').join('');
+    const extras = [['Proporciones', r.proportions], ['Musculatura', r.muscle], ['Pelaje', r.coat]].filter(x => x[1])
+      .map(x => '<div class="rep-kv"><span>' + x[0] + '</span><p>' + sanitize(x[1]) + '</p></div>').join('');
+    const observed = (obsRows || extras)
+      ? this._card('Lo que se observa', 'camera', 'primary',
+          (obsRows ? '<ul class="obs-list">' + obsRows + '</ul>' : '') + (extras ? '<div class="rep-kvs">' + extras + '</div>' : ''), 'observed')
+      : '';
 
-        <!-- Métricas en tarjetas -->
-        <div class="growth-metrics">
-          ${metrics.map(m => `
-            <div class="growth-metric-card">
-              <div class="growth-metric-value" style="color:${m.color};">${m.value}</div>
-              <div class="growth-metric-label">${m.label}</div>
-              <div class="growth-metric-sub">${m.sub}</div>
-            </div>`).join('')}
-        </div>
+    // 4. Medido
+    // Los análisis de la versión anterior no guardaron medidas: no se muestra una tarjeta vacía engañosa
+    const measuredHTML = measured ? this.measuredCard(measured, monthKey, prevKey, r.measurementsNote) : '';
 
-        <!-- Comparación mensual -->
-        <div class="growth-months-badge">
-          📅 ${this.monthLabel(prevKey)} → ${this.monthLabel(monthKey)}
-        </div>
+    // 5. Estimado
+    const estimate = r.estimates.length
+      ? this._card('Estimaciones visuales', 'bulb', 'warning',
+          '<ul class="est-list">' + r.estimates.map(e =>
+            '<li class="est-item">' + (e.item ? '<strong>' + sanitize(e.item) + ':</strong> ' : '') + sanitize(e.value) +
+            (e.basis ? '<span class="est-basis">Base: ' + sanitize(e.basis) + '</span>' : '') + '</li>').join('') + '</ul>' +
+          '<p class="rep-muted">Son aproximaciones hechas a partir de fotos, no mediciones.</p>', 'estimate')
+      : '';
 
-        <!-- Cambios detectados -->
-        ${r.changesDetected && r.changesDetected.length ? `
-          <div class="growth-section-title">💪 Cambios detectados</div>
-          <ul class="growth-list">
-            ${r.changesDetected.map(c => `<li>${sanitize(c)}</li>`).join('')}
-          </ul>` : ''}
+    // 6. No determinable
+    const dicho = r.cannotDetermine.some(t => /hueso|articulaci|salud interna|diagn|veterinari/i.test(t));
+    const unknownItems = dicho ? r.cannotDetermine : r.cannotDetermine.concat(['Salud interna, huesos y articulaciones: eso solo puede evaluarlo un veterinario.']);
+    const unknown = this._card('Lo que no se puede determinar', 'alert', 'info',
+      '<ul class="rep-list">' + unknownItems.map(t => '<li>' + sanitize(t) + '</li>').join('') + '</ul>', 'unknown');
 
-        <!-- Comparación detallada -->
-        ${compRows.length ? `
-          <div class="growth-section-title">📊 Comparación detallada</div>
-          <div class="growth-comparison">
-            ${compRows.map(([label,val]) => `
-              <div class="growth-comp-row">
-                <span class="growth-comp-label">${label}</span>
-                <span class="growth-comp-val">${sanitize(val)}</span>
-              </div>`).join('')}
-          </div>` : ''}
+    // 7. Conclusiones y recomendaciones
+    const concl = r.conclusions.length
+      ? this._card('Conclusiones', 'check', 'success', '<ul class="rep-list">' + r.conclusions.map(t => '<li>' + sanitize(t) + '</li>').join('') + '</ul>', '') : '';
+    const recs = r.recommendations.length
+      ? this._card('Recomendaciones', 'note', 'primary', '<ul class="rep-list">' + r.recommendations.map(t => '<li>' + sanitize(t) + '</li>').join('') + '</ul>', '') : '';
 
-        <!-- Recomendaciones -->
-        ${r.recommendations && r.recommendations.length ? `
-          <div class="growth-section-title">📝 Recomendaciones</div>
-          <ul class="growth-list">
-            ${r.recommendations.map(rec => `<li>${sanitize(rec)}</li>`).join('')}
-          </ul>` : ''}
-
-        <!-- Aviso importante sobre la IA -->
-        <div class="growth-disclaimer">
-          <div class="disclaimer-title">⚠️ Importante: esto no es un diagnóstico</div>
-          <ul class="disclaimer-list">
-            <li>Este análisis lo genera una <strong>inteligencia artificial</strong> observando fotos. <strong>Puede equivocarse.</strong></li>
-            <li>Las estimaciones y porcentajes son <strong>aproximaciones visuales</strong>, no mediciones reales.</li>
-            <li>Nunca lo tomes como 100% cierto ni sustituyas la opinión de un <strong>veterinario profesional</strong>.</li>
-            <li>Si notas algo preocupante en tu mascota, <strong>consulta al veterinario</strong>.</li>
-          </ul>
-        </div>
-
-        <button class="btn-share btn-full" onclick="ShareReport.share()" style="margin-top:16px;">
-          📤 Compartir reporte
-          <span class="btn-share-sub">Instagram · TikTok · WhatsApp</span>
-        </button>
-
-        <button class="btn-outline btn-full" onclick="GrowthAI.showHistory()" style="margin-top:10px;margin-bottom:16px;">
-          ${fromHistory ? '← Volver al historial' : '📈 Ver historial de análisis'}
-        </button>
-      </div>
-    `);
+    openModal('Análisis de crecimiento',
+      '<div class="rep" id="growthReport" data-status="' + sanitize(r.growthStatus) + '">' +
+        head + cmp + observed + measuredHTML + estimate + unknown + concl + recs +
+        '<div id="repPrev"></div>' +
+        '<div class="rep-disclaimer">' + Icon.get('shield', 18) +
+          '<div><strong>Esto no es un diagnóstico.</strong> Lo genera una inteligencia artificial observando fotos y puede equivocarse. ' +
+          'No sustituye la opinión de un veterinario: si notas algo que te preocupe en tu mascota, consúltalo.</div></div>' +
+        '<button class="btn-share btn-full" onclick="ShareReport.share()">' + Icon.get('share', 18) + ' Compartir reporte' +
+          '<span class="btn-share-sub">Instagram · TikTok · WhatsApp</span></button>' +
+        '<button class="btn-outline btn-full rep-hist" onclick="GrowthAI.showHistory()">' +
+          (fromHistory ? Icon.get('chart', 16) + ' Volver al historial' : Icon.get('chart', 16) + ' Ver historial de análisis') + '</button>' +
+      '</div>');
+    this._fillPrevious(prevKey, monthKey);
   },
 
-  // ── Mostrar historial de análisis ──
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // ⚠️ ERRORES
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  showError(err) {
+    this._clearWait();
+    if (!(err instanceof GrowthError)) err = new GrowthError('unknown', typeof err === 'string' ? err : 'No se pudo analizar.');
+    const body = document.getElementById('modalBody');
+    if (!body) { showToast(err.message, 'error', 5200); return; }
+    const titles = {
+      'no-photos': 'Faltan fotos', 'no-previous': 'Falta el mes anterior', network: 'Sin conexión', timeout: 'La IA tardó demasiado',
+      quota: 'Límite alcanzado', safety: 'No se pudieron procesar las fotos', parse: 'Respuesta ilegible', images: 'No se cargaron las fotos',
+    };
+    const toAlbum = err.code === 'no-photos' || err.code === 'no-previous' || err.code === 'safety' || err.code === 'request';
+    const icon = toAlbum ? 'camera' : 'alert';
+    body.innerHTML = '<div class="ai-error" id="aiError" data-code="' + sanitize(err.code) + '">' +
+      '<div class="ai-error-ic">' + Icon.badge(icon, err.retry ? 'warning' : 'danger', 28) + '</div>' +
+      '<h4 class="ai-error-title">' + (titles[err.code] || 'No se pudo analizar') + '</h4>' +
+      '<p class="ai-error-text">' + sanitize(err.message) + '</p>' +
+      '<div class="ai-error-actions">' +
+        (err.retry ? '<button class="btn-primary btn-full" id="aiRetry" onclick="GrowthAI.retry()">' + Icon.get('sparkles', 16) + ' Reintentar</button>' : '') +
+        (toAlbum ? '<button class="btn-primary btn-full" onclick="closeModal();navigate(\'album\')">' + Icon.get('image', 16) + ' Ir al álbum</button>' : '') +
+        '<button class="btn-outline btn-full" onclick="closeModal()">Cerrar</button>' +
+      '</div></div>';
+  },
+
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // 📈 HISTORIAL DE ANÁLISIS
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   async showHistory() {
-    openModal('📈 Historial de Crecimiento', '<div style="text-align:center;padding:20px;color:var(--text2);">Cargando...</div>');
+    openModal('Historial de análisis', '<div class="rep-loading">Cargando…</div>');
     try {
-      const snap = await subRef('growthAnalysis').orderBy('month','asc').get();
+      const snap = await subRef('growthAnalysis').orderBy('month', 'asc').get();
+      const body = document.getElementById('modalBody');
+      if (!body) return;
       if (snap.empty) {
-        document.getElementById('modalBody').innerHTML = `
-          ${Empty.html({icon:'chart',title:'Sin análisis previos',text:'Sube dos o más fotos al álbum y la IA comparará cómo ha crecido.',cta:'Ir al álbum',action:"closeModal();navigate('album')"})}`;
+        body.innerHTML = Empty.html({ icon: 'chart', title: 'Sin análisis todavía', text: 'Sube fotos de dos meses seguidos al álbum y la IA comparará cómo ha crecido.', cta: 'Ir al álbum', action: "closeModal();navigate('album')" });
         return;
       }
-      const analyses = snap.docs.map(d => d.data());
+      const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const strip = '<div class="hist-strip" aria-label="Estados por mes">' + items.map(a => {
+        const st = this.status(a.growthStatus);
+        return '<div class="hist-dot" title="' + sanitize(st.label) + '"><span class="hist-dot-mark" style="background:' + st.hex + '"></span><span class="hist-dot-m">' + sanitize((a.month || '').slice(5) + '/' + (a.month || '').slice(2, 4)) + '</span></div>';
+      }).join('') + '</div>';
 
-      // Gráfico de evolución
-      const chartHTML = this.buildHistoryChart(analyses);
-
-      // Lista
-      const listHTML = [...analyses].reverse().map((a, i) => {
-        const realIdx = analyses.length - 1 - i;
-        const docId = snap.docs[realIdx].id;
-        const statusColor = {
-          'Normal':'var(--secondary)','Acelerado':'var(--warning)',
-          'Lento':'var(--info)','Estable':'var(--primary)',
-        }[a.growthStatus] || 'var(--secondary)';
-        return `
-          <div class="growth-history-item" onclick="GrowthAI.viewSaved('${docId}')">
-            <div class="growth-history-month">${this.monthLabel(a.month)}</div>
-            <div class="growth-history-bar-wrap">
-              <div class="growth-history-bar" style="width:${Math.min(100,a.growthPercentage)}%;background:${statusColor};"></div>
-            </div>
-            <div class="growth-history-percent" style="color:${statusColor};">+${a.growthPercentage}%</div>
-            <button class="growth-history-del" onclick="event.stopPropagation();GrowthAI.deleteSaved('${docId}')">${Icon.get('trash',17)}</button>
-          </div>`;
+      const list = [...items].reverse().map(a => {
+        const st = this.status(a.growthStatus);
+        const legacy = a.schema !== 2;
+        const m = a.measured && a.measured.weight ? this._measuredLine(a.measured) : '';
+        const thumbs = a.photos && a.photos.cur && a.photos.cur.length
+          ? '<div class="hist-thumbs">' + a.photos.cur.slice(0, 3).map(u => '<img src="' + thumbUrl(u, 100) + '" alt="" loading="lazy">').join('') + '</div>' : '';
+        return '<div class="hist-card" onclick="GrowthAI.viewSaved(\'' + a.id + '\')">' +
+          '<div class="hist-top"><span class="hist-month">' + sanitize(this.monthTitle(a.month)) + '</span>' +
+          '<button class="hist-del" aria-label="Eliminar análisis" onclick="event.stopPropagation();GrowthAI.deleteSaved(\'' + a.id + '\')">' + Icon.get('trash', 17) + '</button></div>' +
+          '<div class="hist-meta">' + this._chip(st.label, st.tone, st.icon) +
+          (m ? '<span class="ui-chip ui-chip--info">' + Icon.get('ruler', 13) + ' Peso registrado ' + sanitize(m) + '</span>' : '') +
+          (legacy ? '<span class="ui-chip ui-chip--plain">Formato anterior</span>' : '') + '</div>' +
+          (a.summary ? '<p class="hist-sum">' + sanitize(a.summary) + '</p>' : '') + thumbs + '</div>';
       }).join('');
 
-      document.getElementById('modalBody').innerHTML = `
-        <div style="padding-bottom:16px;">
-          ${chartHTML}
-          <div class="growth-section-title" style="margin-top:16px;">Análisis por mes</div>
-          <p style="font-size:0.76rem;color:var(--text2);margin-bottom:10px;">👆 Toca un análisis para ver el detalle completo</p>
-          ${listHTML}
-        </div>`;
-    } catch(e) {
-      document.getElementById('modalBody').innerHTML = '<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar historial</p>';
+      body.innerHTML = '<div class="hist">' + strip +
+        '<div class="hist-actions"><button class="btn-outline btn-sm" onclick="GrowthAI.showTimeline()">' + Icon.get('timeline', 15) + ' Línea de tiempo</button></div>' +
+        '<p class="rep-muted hist-hint">Toca un análisis para ver el detalle completo.</p>' + list + '</div>';
+    } catch (e) {
+      console.error(e);
+      const body = document.getElementById('modalBody');
+      if (body) body.innerHTML = '<div class="ai-error"><h4 class="ai-error-title">No se pudo cargar el historial</h4><p class="ai-error-text">Revisa tu conexión e inténtalo de nuevo.</p>' +
+        '<div class="ai-error-actions"><button class="btn-primary btn-full" onclick="GrowthAI.showHistory()">Reintentar</button></div></div>';
     }
   },
 
-  // ── Reabrir un análisis guardado completo ──
   async viewSaved(docId) {
-    openModal('🧠 Análisis guardado', '<div style="text-align:center;padding:20px;color:var(--text2);">Cargando...</div>');
+    openModal('Análisis guardado', '<div class="rep-loading">Cargando…</div>');
     try {
       const doc = await subRef('growthAnalysis').doc(docId).get();
-      if (!doc.exists) { this.showError('No se encontró el análisis'); return; }
+      if (!doc.exists) { this.showError(new GrowthError('missing', 'No se encontró el análisis.')); return; }
       const a = doc.data();
-      const result = a.fullResult ? JSON.parse(a.fullResult) : null;
-      if (!result) { this.showError('El análisis no tiene datos completos'); return; }
-      // Reusar la misma vista de resultado (marcando que viene del historial)
-      this.showResult(result, a.month, a.previousMonth, true);
-    } catch(e) {
-      this.showError('No se pudo abrir el análisis');
+      let raw = null;
+      try { raw = a.fullResult ? JSON.parse(a.fullResult) : null; } catch (e) { raw = null; }
+      if (!raw) { this.showError(new GrowthError('missing', 'Este análisis no tiene datos completos.')); return; }
+      const result = raw.schema === 2 ? this.normalizeResult(raw) : this.fromLegacy(raw);
+      this.showResult(result, a.month, a.previousMonth || this._prevKey(a.month), true, { photos: a.photos, measured: a.measured });
+    } catch (e) {
+      console.error(e);
+      this.showError(new GrowthError('network', 'No se pudo abrir el análisis. Revisa tu conexión.', { retry: false }));
     }
   },
 
-  // ── Eliminar un análisis guardado ──
   deleteSaved(docId) {
     showConfirm('¿Eliminar este análisis?', 'Se quitará del historial permanentemente.', async () => {
       showLoading(true);
       try {
         await subRef('growthAnalysis').doc(docId).delete();
-        showToast('🗑️ Análisis eliminado', 'info');
-        this.showHistory(); // recargar historial
-      } catch(e) { showToast('Error al eliminar', 'error'); }
+        showToast('Análisis eliminado', 'info');
+        this.showHistory();
+      } catch (e) { showToast('No se pudo eliminar', 'error'); }
       finally { showLoading(false); }
     });
   },
-  buildHistoryChart(analyses) {
-    if (analyses.length < 2) {
-      return `<p style="color:var(--text2);font-size:0.85rem;text-align:center;padding:16px;">Necesitas al menos 2 análisis para ver la evolución</p>`;
+
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // 🗓️ LÍNEA DE TIEMPO (fotos + peso + análisis)
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  async showTimeline() {
+    openModal('Línea de tiempo', '<div class="rep-loading">Cargando…</div>');
+    try {
+      const [photos, ws, hs, ans] = await Promise.all([
+        this._fetchPhotos(200),
+        subRef('weightHistory').orderBy('recordedAt', 'asc').get(),
+        subRef('heightHistory').orderBy('recordedAt', 'asc').get().catch(() => ({ docs: [] })),
+        subRef('growthAnalysis').orderBy('month', 'asc').get().catch(() => ({ docs: [] })),
+      ]);
+      const months = {};
+      const get = (k) => months[k] || (months[k] = { key: k, photos: [], weights: [], heights: [], analysis: null });
+      photos.forEach(p => get(this._monthOf(p)).photos.push(p.url));
+      this._series(ws.docs, 'weight', 'kg').forEach(r => get(r.date.slice(0, 7)).weights.push(r));
+      this._series(hs.docs, 'height', 'cm').forEach(r => get(r.date.slice(0, 7)).heights.push(r));
+      ans.docs.forEach(d => { const a = { id: d.id, ...d.data() }; get(a.month).analysis = a; });
+      this._tl = { months: Object.values(months).sort((a, b) => a.key.localeCompare(b.key)) };
+      this.rerenderTimeline();
+    } catch (e) {
+      console.error(e);
+      const body = document.getElementById('modalBody');
+      if (body) body.innerHTML = '<div class="ai-error"><h4 class="ai-error-title">No se pudo cargar la línea de tiempo</h4><p class="ai-error-text">Revisa tu conexión e inténtalo de nuevo.</p>' +
+        '<div class="ai-error-actions"><button class="btn-primary btn-full" onclick="GrowthAI.showTimeline()">Reintentar</button></div></div>';
     }
-    const W=300, H=140, pL=28, pR=12, pT=16, pB=24;
-    const cW=W-pL-pR, cH=H-pT-pB;
-    const vals = analyses.map(a => a.growthPercentage);
-    const maxV = Math.max(...vals, 20);
-    const n = analyses.length;
+  },
 
-    const pts = analyses.map((a,i) => ({
-      x: pL + (n===1?cW/2:(i/(n-1))*cW),
-      y: pT + cH - (a.growthPercentage/maxV)*cH,
-      v: a.growthPercentage, m: a.month,
-    }));
+  tlPhoto(url) { return '<img class="tl-photo" src="' + thumbUrl(url, 220) + '" alt="Foto del mes" loading="lazy">'; },
 
-    const line = pts.map((p,i)=>`${i===0?'M':'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-    const area = `${line} L${pts[n-1].x.toFixed(1)},${pT+cH} L${pts[0].x.toFixed(1)},${pT+cH} Z`;
-
-    let dots='', labels='';
-    pts.forEach(p => {
-      dots += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="var(--primary)" stroke="var(--bg)" stroke-width="1.5"/>`;
-      labels += `<text x="${p.x.toFixed(1)}" y="${(p.y-6).toFixed(1)}" text-anchor="middle" font-size="8" font-weight="700" fill="var(--primary)">+${p.v}%</text>`;
-      labels += `<text x="${p.x.toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="7" fill="var(--text2)">${p.m.slice(5)}/${p.m.slice(2,4)}</text>`;
+  // Se vuelve a dibujar al cambiar de kg a lb (ver Units.refreshViews)
+  rerenderTimeline() {
+    const body = document.getElementById('modalBody');
+    if (!this._tl || !body) return;
+    const pet = Profile.data || {};
+    const nodes = [];
+    if (pet.birthDate) {
+      nodes.push('<li class="tl-node tl-node--birth"><span class="tl-dot">' + Icon.get('cake', 15) + '</span><div class="tl-card">' +
+        '<div class="tl-date">' + sanitize(formatDate(pet.birthDate)) + '</div><div class="tl-title">Nacimiento de ' + sanitize(pet.name || 'tu mascota') + '</div></div></li>');
+    }
+    this._tl.months.forEach(m => {
+      const wl = m.weights.length ? m.weights[m.weights.length - 1] : null;
+      const hl = m.heights.length ? m.heights[m.heights.length - 1] : null;
+      const age = pet.birthDate ? this.ageInMonthsAt(pet.birthDate, m.key) : null;
+      const st = m.analysis ? this.status(m.analysis.growthStatus) : null;
+      nodes.push('<li class="tl-node"><span class="tl-dot"></span><div class="tl-card">' +
+        '<div class="tl-date">' + sanitize(this.monthTitle(m.key)) + (age != null ? ' · ' + age + (age === 1 ? ' mes' : ' meses') : '') + '</div>' +
+        (m.photos.length ? '<div class="tl-photos">' + m.photos.slice(0, 3).map(u => this.tlPhoto(u)).join('') +
+          (m.photos.length > 3 ? '<span class="tl-more">+' + (m.photos.length - 3) + '</span>' : '') + '</div>' : '') +
+        '<div class="tl-facts">' +
+          (wl ? '<span class="ui-chip ui-chip--info">' + Icon.get('scale', 13) + ' ' + this._fmtM('weight', wl.v).text + '</span>' : '') +
+          (hl ? '<span class="ui-chip ui-chip--info">' + Icon.get('ruler', 13) + ' ' + this._fmtM('height', hl.v).text + '</span>' : '') +
+          (st ? '<button type="button" class="tl-an" onclick="GrowthAI.viewSaved(\'' + m.analysis.id + '\')">' + this._chip(st.label, st.tone, st.icon) + '</button>' : '') +
+        '</div></div></li>');
     });
-
-    return `
-      <div class="growth-chart-card">
-        <div class="growth-section-title" style="margin-top:0;">Evolución del crecimiento</div>
-        <svg viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="gGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="${THEME.primary}" stop-opacity="0.3"/>
-              <stop offset="100%" stop-color="${THEME.primary}" stop-opacity="0.02"/>
-            </linearGradient>
-          </defs>
-          <path d="${area}" fill="url(#gGrad)"/>
-          <path d="${line}" fill="none" stroke="${THEME.primary}" stroke-width="2" stroke-linecap="round"/>
-          ${dots}${labels}
-        </svg>
-      </div>`;
+    body.innerHTML = '<div class="tl" id="growthTimeline">' +
+      '<div class="tl-units">' + Units.toggleHTML('weight') + Units.toggleHTML('height') + '</div>' +
+      (nodes.length > (pet.birthDate ? 1 : 0)
+        ? '<ol class="tl-list">' + nodes.join('') + '</ol>'
+        : Empty.html({ icon: 'timeline', title: 'Aún no hay momentos', text: 'Sube fotos y registra el peso para ver cómo crece tu mascota mes a mes.', cta: 'Ir al álbum', action: "closeModal();navigate('album')" })) +
+    '</div>';
   },
 
-  showError(msg) {
-    if (this._stopProgressAnimation) this._stopProgressAnimation();
-    document.getElementById('modalBody').innerHTML = `
-      <div class="empty-state" style="padding:32px 20px;">
-        <div class="empty-icon">📸</div>
-        <h4>No se pudo analizar</h4>
-        <p>${sanitize(msg)}</p>
-      </div>
-      <button class="btn-outline btn-full" onclick="closeModal()" style="margin-bottom:16px;">Entendido</button>`;
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // 🧰 AUXILIARES
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // Para títulos y etiquetas: "Agosto de 2026" (solo la primera letra en mayúscula)
+  monthTitle(key) {
+    const t = this.monthLabel(key);
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
   },
 
-  // ── Helpers ──
   monthLabel(key) {
     if (!key) return '';
-    const [y,m] = key.split('-');
-    return new Date(parseInt(y), parseInt(m)-1, 1)
-      .toLocaleDateString('es-ES', { month:'long', year:'numeric' });
+    const [y, m] = key.split('-');
+    return new Date(parseInt(y), parseInt(m) - 1, 1).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
   },
 
   ageInMonths(birthDate) {
     const b = new Date(birthDate + 'T00:00:00');
     const now = new Date();
-    return (now.getFullYear()-b.getFullYear())*12 + (now.getMonth()-b.getMonth());
+    return (now.getFullYear() - b.getFullYear()) * 12 + (now.getMonth() - b.getMonth());
   },
 
-  // Edad del perro (en meses) en un mes específico del análisis.
-  // monthKey tiene formato "YYYY-MM" (el mes de las fotos analizadas).
+  // Edad (en meses) en un mes concreto "YYYY-MM"
   ageInMonthsAt(birthDate, monthKey) {
     if (!birthDate || !monthKey) return this.ageInMonths(birthDate || today());
     const b = new Date(birthDate + 'T00:00:00');
     const [y, m] = monthKey.split('-').map(Number);
-    // Fecha del mes analizado (usamos el día 1 de ese mes)
-    const analysisDate = new Date(y, m - 1, 1);
-    const months = (analysisDate.getFullYear()-b.getFullYear())*12 + (analysisDate.getMonth()-b.getMonth());
-    return Math.max(0, months);
+    const d = new Date(y, m - 1, 1);
+    return Math.max(0, (d.getFullYear() - b.getFullYear()) * 12 + (d.getMonth() - b.getMonth()));
   },
 };

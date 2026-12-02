@@ -63,7 +63,7 @@ const ShareReport = {
 
   // ── Construir la imagen en canvas ──
   async buildImage(d) {
-    const { score, scoreLabel, growthPct, summary, monthLabel, statusHex } = d;
+    const { statusLabel, statusHex, confidence, summary, monthLabel, measuredLine, photoCount } = d;
     const pet = Profile.data || {};
 
     const c = document.createElement('canvas');
@@ -130,47 +130,56 @@ const ShareReport = {
       ctx.fillText(this.clip(sub, 42), cx, 748);
     }
 
-    // ── Anillo de puntaje ──
-    const ry = 1000, rr = 145;
-    ctx.beginPath();
-    ctx.arc(cx, ry, rr, 0, Math.PI*2);
-    ctx.strokeStyle = 'rgba(255,255,255,0.09)';
-    ctx.lineWidth = 22;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(cx, ry, rr, -Math.PI/2, -Math.PI/2 + (Math.PI*2 * score/100));
-    ctx.strokeStyle = statusHex;
-    ctx.lineWidth = 22;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-
-    ctx.fillStyle = statusHex;
-    ctx.font = '800 108px system-ui, -apple-system, sans-serif';
-    ctx.fillText(String(score), cx, ry + 22);
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.font = '600 34px system-ui, -apple-system, sans-serif';
-    ctx.fillText('/100', cx, ry + 72);
-
-    ctx.fillStyle = statusHex;
-    ctx.font = '700 48px system-ui, -apple-system, sans-serif';
-    ctx.fillText(scoreLabel, cx, ry + 210);
-
-    // ── Métricas ──
-    const my = 1290;
-    this.roundRect(ctx, 90, my, this.W - 180, 130, 28, 'rgba(255,255,255,0.05)');
+    // ── Estado cualitativo (sin puntaje) ──
     ctx.fillStyle = 'rgba(255,255,255,0.5)';
     ctx.font = '600 30px system-ui, -apple-system, sans-serif';
-    ctx.fillText('CRECIMIENTO ESTIMADO', cx, my + 50);
-    ctx.fillStyle = THEME.primaryLight;
-    ctx.font = '800 58px system-ui, -apple-system, sans-serif';
-    ctx.fillText(`+${growthPct}%`, cx, my + 108);
+    ctx.fillText('ESTADO DE CRECIMIENTO SEGÚN LA IA', cx, 880);
+
+    this.roundRect(ctx, 150, 920, this.W - 300, 190, 44, this.hexA(statusHex, 0.14));
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = this.hexA(statusHex, 0.55);
+    ctx.beginPath();
+    ctx.moveTo(194, 920); ctx.arcTo(this.W - 150, 920, this.W - 150, 1110, 44);
+    ctx.arcTo(this.W - 150, 1110, 150, 1110, 44); ctx.arcTo(150, 1110, 150, 920, 44); ctx.arcTo(150, 920, this.W - 150, 920, 44);
+    ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = statusHex;
+    const stText = this.clip(statusLabel || 'No concluyente', 24);
+    let stSize = 76;                       // se reduce hasta que el texto quepa con margen
+    ctx.font = '800 ' + stSize + 'px system-ui, -apple-system, sans-serif';
+    while (ctx.measureText(stText).width > this.W - 300 - 90 && stSize > 40) {
+      stSize -= 2;
+      ctx.font = '800 ' + stSize + 'px system-ui, -apple-system, sans-serif';
+    }
+    ctx.fillText(stText, cx, 1015 + Math.round(stSize * 0.35));
+
+    if (confidence) {
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.font = '500 34px system-ui, -apple-system, sans-serif';
+      ctx.fillText('Confianza de la IA: ' + confidence, cx, 1170);
+    }
+
+    // ── Dato medido (registrado por el dueño) o fotos analizadas ──
+    const my = 1240;
+    this.roundRect(ctx, 90, my, this.W - 180, 150, 28, 'rgba(255,255,255,0.05)');
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.font = '600 28px system-ui, -apple-system, sans-serif';
+    if (measuredLine) {
+      ctx.fillText('CAMBIO DE PESO MEDIDO (REGISTRADO)', cx, my + 52);
+      ctx.fillStyle = THEME.primaryLight;
+      ctx.font = '800 62px system-ui, -apple-system, sans-serif';
+      ctx.fillText(measuredLine, cx, my + 120);
+    } else {
+      ctx.fillText('FOTOS ANALIZADAS', cx, my + 52);
+      ctx.fillStyle = THEME.primaryLight;
+      ctx.font = '800 62px system-ui, -apple-system, sans-serif';
+      ctx.fillText(String(photoCount || 0), cx, my + 120);
+    }
 
     // ── Resumen ──
     if (summary) {
       ctx.fillStyle = 'rgba(255,255,255,0.72)';
       ctx.font = '400 36px system-ui, -apple-system, sans-serif';
-      this.wrapText(ctx, summary, cx, 1510, this.W - 200, 50, 3);
+      this.wrapText(ctx, summary, cx, 1470, this.W - 200, 50, 4);
     }
 
     // ── Pie: aviso + enlace ──
@@ -253,6 +262,13 @@ const ShareReport = {
       }
     }
     if (line.trim()) ctx.fillText(line.trim(), x, y);
+  },
+
+  // '#RRGGBB' → 'rgba(r,g,b,a)'
+  hexA(hex, a) {
+    const h = String(hex || '#ffffff').replace('#', '');
+    const n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
   },
 
   clip(str, max) {

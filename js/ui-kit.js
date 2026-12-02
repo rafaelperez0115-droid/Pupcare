@@ -192,11 +192,70 @@ const Units = {
     const run = (fn) => { try { fn(); } catch (e) { console.error('Units:', e); } };
     run(() => { if (document.getElementById('miniChart') && typeof Profile !== 'undefined') Profile.loadMiniChart(); });
     run(() => { if (document.getElementById('evolutionBody') && typeof Home !== 'undefined') Home.loadEvolution(); });
+    run(() => { if (document.getElementById('growthTimeline') && typeof GrowthAI !== 'undefined') GrowthAI.rerenderTimeline(); });
     run(() => {
       const k = document.getElementById('chartKind');
       if (!k || typeof Profile === 'undefined') return;
       if (k.dataset.kind === 'weight') Profile.renderWeightModal();
       else if (k.dataset.kind === 'height') Profile.renderHeightModal();
+    });
+  },
+};
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// ↔️ COMPARADOR ANTES / DESPUÉS
+// Dos fotos con un deslizador (arrastrar) o una al lado de la otra.
+// Las fotos se muestran COMPLETAS (object-fit: contain), sin recortar al perro.
+// Uso: Compare.html({ before:{url,label,date}, after:{url,label,date} })
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const Compare = {
+  _n: 0,
+
+  html({ before, after }) {
+    const id = 'cmp' + (++this._n);
+    const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const b = before || {}, a = after || {};
+    const bl = esc(b.label || 'Antes'), al = esc(a.label || 'Después');
+    return '<div class="cmp" id="' + id + '" data-mode="slider" style="--pos:50%">' +
+      '<div class="cmp-modes" role="group" aria-label="Modo de comparación">' +
+        '<button type="button" class="cmp-mode active" data-mode="slider" aria-pressed="true" onclick="Compare.mode(\'' + id + '\',\'slider\')">Deslizar</button>' +
+        '<button type="button" class="cmp-mode" data-mode="side" aria-pressed="false" onclick="Compare.mode(\'' + id + '\',\'side\')">Lado a lado</button>' +
+      '</div>' +
+      '<div class="cmp-stage">' +
+        '<img class="cmp-img cmp-after" src="' + esc(a.url) + '" alt="' + al + '" draggable="false">' +
+        '<div class="cmp-clip"><img class="cmp-img cmp-before" src="' + esc(b.url) + '" alt="' + bl + '" draggable="false"></div>' +
+        '<div class="cmp-handle" aria-hidden="true"><span class="cmp-grip">' + Icon.get('compare', 18) + '</span></div>' +
+        '<span class="cmp-tag cmp-tag--before">' + bl + '</span>' +
+        '<span class="cmp-tag cmp-tag--after">' + al + '</span>' +
+        '<input type="range" class="cmp-range" min="0" max="100" step="0.5" value="50" aria-label="Deslizar para comparar ' + bl + ' y ' + al + '" oninput="Compare.move(\'' + id + '\',this.value)">' +
+      '</div>' +
+      '<div class="cmp-side">' +
+        '<figure class="cmp-fig"><img src="' + esc(b.url) + '" alt="' + bl + '" draggable="false"><figcaption>' + bl + (b.date ? ' · ' + esc(b.date) : '') + '</figcaption></figure>' +
+        '<figure class="cmp-fig"><img src="' + esc(a.url) + '" alt="' + al + '" draggable="false"><figcaption>' + al + (a.date ? ' · ' + esc(a.date) : '') + '</figcaption></figure>' +
+      '</div>' +
+      '<div class="cmp-dates"><span>' + bl + (b.date ? ' · ' + esc(b.date) : '') + '</span><span>' + al + (a.date ? ' · ' + esc(a.date) : '') + '</span></div>' +
+    '</div>';
+  },
+
+  move(id, v) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const n = Math.max(0, Math.min(100, parseFloat(v)));
+    el.style.setProperty('--pos', (isNaN(n) ? 50 : n) + '%');
+  },
+
+  mode(id, m) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.dataset.mode = m === 'side' ? 'side' : 'slider';
+    this.syncModes(el);
+  },
+
+  syncModes(el) {
+    el.querySelectorAll('.cmp-mode').forEach(btn => {
+      const on = btn.dataset.mode === el.dataset.mode;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   },
 };
