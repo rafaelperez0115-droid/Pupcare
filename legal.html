@@ -65,6 +65,7 @@
   <h3>Qué datos guardamos</h3>
   <ul>
     <li><strong>Tu cuenta:</strong> correo electrónico (y nombre si inicias sesión con Google), para identificarte.</li>
+    <li><strong>Familiares:</strong> si invitas a alguien, el nombre que esa persona escribe al unirse y la fecha en que se unió.</li>
     <li><strong>Datos de tus mascotas:</strong> lo que tú registras — nombre, raza, fechas, peso, altura, vacunas, desparasitaciones, visitas veterinarias, medicamentos, actividades, alimentación, notas, entradas del diario, tareas y gastos.</li>
     <li><strong>Fotos:</strong> las imágenes que subes al álbum o al perfil de tu mascota.</li>
     <li><strong>Token de notificaciones:</strong> si activas los avisos push, guardamos un identificador técnico de tu dispositivo para poder enviarte recordatorios. No permite acceder a tu teléfono ni identificarte fuera de la app.</li>
@@ -73,7 +74,7 @@
 
   <h3>Dónde se guardan</h3>
   <ul>
-    <li><strong>Google Firebase</strong> (autenticación y base de datos) — con reglas de seguridad que hacen que <strong>solo tú</strong> puedas leer y modificar los datos de tus mascotas.</li>
+    <li><strong>Google Firebase</strong> (autenticación y base de datos) — con reglas de seguridad que hacen que <strong>solo tú y las personas que tú invites como familiares</strong> puedan leer y modificar los datos de tus mascotas.</li>
     <li><strong>Cloudinary</strong> (almacenamiento de fotos).</li>
     <li><strong>Cloudflare</strong> (intermediario técnico para las funciones de IA).</li>
   </ul>
@@ -81,6 +82,9 @@
   <h3>Funciones con inteligencia artificial</h3>
   <p>Cuando usas el <strong>análisis de crecimiento</strong> o el <strong>escaneo de tarjetas de vacunación</strong>, las fotos que elijas se envían a <strong>Google Gemini</strong> para su análisis, únicamente en ese momento y por tu solicitud. Los resultados son estimaciones generadas por IA: <strong>pueden contener errores y no constituyen diagnóstico veterinario</strong>.</p>
   <p><strong>Asistente IA.</strong> Cuando le haces una pregunta al asistente, se envían a <strong>Google Gemini</strong> tu pregunta, los mensajes recientes de la conversación y un <strong>resumen de los datos de tu mascota</strong> (nombre, raza, sexo, fecha de nacimiento, peso y altura, vacunas, desparasitaciones, visitas veterinarias, medicación activa, notas recientes, historial de peso, tareas pendientes y plan de alimentación). <strong>No se envían</strong> tu correo, tu nombre, el nombre de tu veterinario, tus gastos ni tus fotos. La conversación se guarda <strong>solo en tu dispositivo</strong> y se borra al cerrar sesión o eliminar la cuenta. El asistente tiene un límite diario de preguntas. Sus respuestas son orientativas y <strong>no sustituyen a un veterinario</strong>: ante una urgencia, acude de inmediato a uno.</p>
+
+  <h3>Acceso familiar</h3>
+  <p>Puedes invitar a otras personas (pareja, hijos, un cuidador) a cuidar de tu mascota con un <strong>código de invitación</strong> de un solo uso que vence en 48 horas. Quien lo use podrá <strong>ver y editar todos los datos</strong> de esa mascota (salud, fotos, gastos, diario…), pero <strong>no eliminarla ni invitar a otras personas</strong>. Tú y los demás familiares veréis el <strong>nombre</strong> que esa persona escriba al unirse; no se comparte su correo. Puedes quitar a un familiar cuando quieras y cada familiar puede salir cuando quiera. Si te unes a la mascota de otra persona, esa persona es la responsable de sus datos y tú de lo que registres en ella. El asistente de IA y el pasaporte digital funcionan igual para los familiares.</p>
 
   <h3>Pasaporte digital con código QR</h3>
   <p>Si generas el pasaporte digital de tu mascota, los datos que muestra (nombre, raza, fechas, vacunas, desparasitaciones, visitas veterinarias y medicación activa) viajan <strong>dentro del propio enlace o código QR</strong>. No se guardan en nuestros servidores ni incluyen tu correo o tu cuenta. Quien tenga el enlace o el código puede ver esa información, así que compártelo solo con las personas que tú quieras, como tu veterinario.</p>
@@ -101,7 +105,7 @@
   <h3>Tus derechos sobre tus datos</h3>
   <ul>
     <li>Puedes <strong>editar o borrar</strong> cualquier registro desde la propia app.</li>
-    <li>Puedes <strong>eliminar una mascota</strong> completa (con todo su historial) desde su perfil.</li>
+    <li>El dueño puede <strong>eliminar una mascota</strong> completa (con todo su historial) desde su perfil. Un familiar puede salir de ella en cualquier momento.</li>
     <li>Puedes <strong>desactivar las notificaciones</strong> en Configuración cuando quieras.</li>
     <li>Para <strong>eliminar tu cuenta por completo</strong>, escríbenos y la borraremos junto con todos tus datos: <strong>pupcare.soporte@gmail.com</strong></li>
   </ul>
