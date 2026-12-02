@@ -29,6 +29,66 @@ const THEME = {
 };
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// COLOR DE LA APP (cada usuario elige el suyo; se guarda en este dispositivo)
+// Todos los colores tienen el mismo contraste: texto blanco encima (~4.3:1)
+// y legibles sobre el fondo oscuro (~4.5:1).
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const Accent = {
+  KEY: 'pupcare_accent',
+  LIST: [
+    { id: 'violeta', name: 'Violeta', p: '#8B5CF6', d: '#7C3AED', l: '#A78BFA', a: '#6366F1' },
+    { id: 'azul',    name: 'Azul',    p: '#1A75EC', d: '#1165D2', l: '#79AEF4', a: '#2563EB' },
+    { id: 'verde',   name: 'Verde',   p: '#0F8A5D', d: '#0C6A47', l: '#5EE0AE', a: '#0D9488' },
+    { id: 'rosa',    name: 'Rosa',    p: '#DB3287', d: '#C72375', l: '#F0A0C8', a: '#E8467C' },
+    { id: 'ambar',   name: 'Ámbar',   p: '#B5650A', d: '#935208', l: '#F5B455', a: '#D9480F' },
+  ],
+  _rgb(hex) { const n = parseInt(hex.slice(1), 16); return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255); },
+  current() {
+    let id = 'violeta';
+    try { id = localStorage.getItem(this.KEY) || 'violeta'; } catch (e) { /* sin almacenamiento */ }
+    return this.LIST.find(c => c.id === id) || this.LIST[0];
+  },
+  apply(c) {
+    c = c || this.current();
+    const r = document.documentElement.style, pr = this._rgb(c.p), ar = this._rgb(c.a);
+    r.setProperty('--primary', c.p);
+    r.setProperty('--primary-dark', c.d);
+    r.setProperty('--primary-light', c.l);
+    r.setProperty('--primary-rgb', pr);
+    r.setProperty('--primary-glow', 'rgba(' + pr + ',0.25)');
+    r.setProperty('--accent', c.a);
+    r.setProperty('--accent-rgb', ar);
+    r.setProperty('--grad-primary', 'linear-gradient(135deg, ' + c.p + ', ' + c.a + ')');
+    r.setProperty('--glow-primary', '0 0 28px rgba(' + pr + ',0.35)');
+    document.documentElement.setAttribute('data-accent', c.id);
+    // Gráficas y tarjetas dibujadas con JS (perfil, PDF, tarjeta para compartir)
+    THEME.primary = c.p; THEME.primaryDark = c.d; THEME.primaryLight = c.l; THEME.accent = c.a;
+    this.paint();
+  },
+  set(id) {
+    const c = this.LIST.find(x => x.id === id);
+    if (!c) return;
+    try { localStorage.setItem(this.KEY, id); } catch (e) { /* se aplica igual en esta sesión */ }
+    this.apply(c);
+    if (typeof haptic === 'function') haptic(8);
+    // Lo que ya está dibujado con el color anterior (gráfica del perfil) se vuelve a pintar
+    if (typeof currentView !== 'undefined' && typeof navigate === 'function' && currentView === 'perfil') navigate('perfil');
+  },
+  // Marca el color activo en Ajustes
+  paint() {
+    const cur = this.current().id;
+    document.querySelectorAll('.accent-btn').forEach(b => {
+      const on = b.dataset.accent === cur;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const lab = document.getElementById('accentLabel');
+    if (lab) lab.textContent = this.current().name;
+  },
+};
+Accent.apply();
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SEGURIDAD AL ARMAR HTML
 //
 // Con el acceso familiar otra persona puede guardar datos en tu mascota,
@@ -158,6 +218,7 @@ const Icon = {
     play:       '<circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.8v6.4l5.2-3.2z"/>',
     refresh:    '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1"/><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.8 3.8v3.4h-3.4M6.2 20.2v-3.4h3.4"/>',
     logout:     '<path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10"/><path d="m14.5 8 4 4-4 4M18.5 12h-9"/>',
+    palette:    '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.5-1-2.6 0-1 .8-1.7 1.8-1.7h2.2a3.7 3.7 0 0 0 3.7-3.7c0-4.2-3.8-7.3-8.5-7.3Z"/><circle cx="7.6" cy="11" r="1.1"/><circle cx="10" cy="7.4" r="1.1"/><circle cx="14.4" cy="7.4" r="1.1"/>',
     type:       '<path d="M3.5 18 8.5 6l5 12M5.6 13.5h5.8"/><circle cx="17.2" cy="14.8" r="2.6"/><path d="M19.8 12.2V18"/>',
     box:        '<path d="M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="m3.5 7.5 8.5 4 8.5-4M12 11.5v9"/>',
     shareUp:    '<path d="M12 14.5V3.5M8.5 7 12 3.5 15.5 7"/><path d="M8 10.5H6.5A1.5 1.5 0 0 0 5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7a1.5 1.5 0 0 0-1.5-1.5H16"/>',

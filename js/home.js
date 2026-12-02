@@ -6,8 +6,8 @@ const Home = {
 
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // 🏠 DASHBOARD PREMIUM
-  // Jerarquía: hero → bienestar → acciones rápidas → eventos →
-  // evolución → resto. No todas las tarjetas pesan lo mismo.
+  // v52: la mascota es la protagonista. Arriba solo lo de hoy
+  // (accesos, clima, próximamente, resumen, un recuerdo); el resto en "Más sobre…".
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   async render() {
     const view = document.getElementById('view-inicio');
@@ -19,10 +19,11 @@ const Home = {
     }
 
     const pet = Profile.data;
-    const monthName = new Date().toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }).toUpperCase();
+    const nombre = sanitize(pet.name || 'tu mascota');
     const esDemo = (typeof isDemoUser === 'function' && isDemoUser());
 
     view.innerHTML = `
+      <div class="home2">
       ${esDemo ? `
         <div class="demo-notice stagger-item">
           <div class="demo-notice-head">${Icon.get('info',17)} Estás en el modo de prueba</div>
@@ -36,67 +37,96 @@ const Home = {
           </button>
         </div>` : ''}
 
-      <!-- A. Hero de la mascota -->
+      <!-- A. La mascota, protagonista -->
       ${this.heroHTML(pet)}
 
-      <!-- 🚀 Primeros pasos (usuarios nuevos) -->
+      <!-- Primeros pasos (usuarios nuevos) -->
       <div id="onboardingChecklist"></div>
 
-      <!-- B. Resumen de bienestar (datos reales) -->
-      <div class="well-grid" id="infoGrid">${this.wellSkeleton()}</div>
-      <div id="todayRow"></div>
-
-      <!-- 💡 Mensajes inteligentes -->
+      <!-- Mensajes inteligentes (solo cuando hay algo que decir) -->
       <div id="smartMessages"></div>
 
-      <!-- Asistente IA -->
-      <div class="home-section">
-        <div class="card exp-card as-card" onclick="Assistant.open()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Assistant.open();}">
-          <div class="exp-card-row">
-            <span class="exp-card-icon">${Icon.badge('sparkles','primary',22)}</span>
-            <div class="exp-card-info">
-              <div class="exp-card-title">Pregúntale al asistente</div>
-              <div class="exp-card-sub">Dudas sobre ${sanitize(pet.name || 'tu mascota')}: salud, comida y ejercicio</div>
-            </div>
-            <span class="setting-arrow">›</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- C. Acciones rápidas -->
+      <!-- B. Accesos rápidos -->
       ${this.quickActionsHTML()}
 
-      <!-- Clima (pintado al instante desde la caché) -->
+      <!-- C. Clima (compacto, pintado al instante desde la caché) -->
       ${this.weatherInitialHTML()}
 
-      <!-- D. Próximos eventos -->
-      <div class="home-section" id="upcomingSection">
-        <div class="home-sec-header">
-          <div class="home-sec-title">Próximos eventos</div>
-          <button class="btn-add is-soft" onclick="Calendar.open()">${Icon.get('calendar',14)} Calendario</button>
+      <!-- D. Próximamente: vacunas, desparasitaciones y tareas juntas -->
+      <section class="home-section h2-next" id="upcomingSection">
+        <div class="h2-head">
+          <h3 class="h2-title">Próximamente</h3>
+          <button class="h2-link" onclick="Calendar.open()">Calendario</button>
         </div>
         <div id="upcomingList">${skeletonList(2)}</div>
-      </div>
+        <button class="h2-add" onclick="Home.openTaskForm()">${Icon.get('plus',16)} Añadir tarea</button>
+      </section>
 
-      <!-- Tareas -->
-      <div class="home-section">
-        <div class="home-sec-header">
-          <div class="home-sec-title">Próximas tareas</div>
-          <button class="btn-add" onclick="Home.openTaskForm()">+ Añadir</button>
-        </div>
-        <div id="tasksList">${skeletonList(2)}</div>
-        <div id="completedSection" style="margin-top:12px;">
-          <button class="btn-completed-toggle" id="completedToggleBtn" onclick="Home.toggleCompleted()">
-            ${Icon.get('clipboard',16)} Ver historial de tareas completadas
-          </button>
-          <div id="completedList" style="display:none;margin-top:10px;"></div>
-        </div>
-      </div>
+      <!-- E. Resumen del día -->
+      <div id="todayRow"></div>
 
-      <!-- 📖 Recuerdo del día / acceso al diario -->
+      <!-- F. Un recuerdo -->
       <div id="memoryCard" class="home-section"></div>
 
-      <!-- E. Evolución -->
+      <!-- G. Asistente -->
+      <button class="h2-assist" onclick="Assistant.open()">
+        <span class="h2-assist-ic">${Icon.get('sparkles',21)}</span>
+        <span class="h2-assist-info">
+          <span class="h2-assist-title">Pregúntale al asistente</span>
+          <span class="h2-assist-sub">Dudas sobre ${nombre}: salud, comida y ejercicio</span>
+        </span>
+        ${Icon.get('chevronRight',18)}
+      </button>
+
+      <!-- H. Todo lo demás, a un toque (se carga solo al abrirlo) -->
+      <section class="h2-more">
+        <button class="h2-more-btn" id="homeMoreBtn" aria-expanded="false" aria-controls="homeMore" onclick="Home.toggleMore()">
+          <span>Más sobre ${nombre}</span>${Icon.get('chevronDown',18)}
+        </button>
+        <div id="homeMore" hidden></div>
+      </section>
+
+      <!-- Entrada de foto para la acción rápida -->
+      <input type="file" id="quickPhotoInput" accept="image/*" style="display:none" onchange="Album.handleUpload(event)">
+      </div>
+    `;
+
+    // El "+" flotante ya no hace falta: los accesos rápidos y "Más" cubren lo mismo
+    if (typeof removeFAB === 'function') removeFAB();
+
+    this.syncWeather();
+    this.loadInfoGrid();
+    this.loadSmartMessages();
+    if (typeof Onboarding !== 'undefined') Onboarding.render();
+    this.loadUpcoming();
+    this.loadMemory();
+    if (this._moreOpen) this.toggleMore(true);
+  },
+
+  // Sección plegable "Más sobre…": lo que antes llenaba el Inicio
+  toggleMore(forceOpen) {
+    const box = document.getElementById('homeMore');
+    const btn = document.getElementById('homeMoreBtn');
+    if (!box || !btn) return;
+    const abrir = forceOpen === true || box.hidden;
+    if (!abrir) {
+      box.hidden = true; box.innerHTML = '';
+      btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('open');
+      this._moreOpen = false;
+      return;
+    }
+    this._moreOpen = true;
+    btn.setAttribute('aria-expanded', 'true'); btn.classList.add('open');
+    const monthName = new Date().toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }).toUpperCase();
+    box.innerHTML = `
+      <!-- Salud de un vistazo -->
+      <div class="well-grid" id="infoGrid">${this.wellSkeleton()}</div>
+
+      <div id="healthStatusCard" class="health-status-card">
+        <div class="skeleton sk-line" style="width:40%;margin:0 auto;"></div>
+      </div>
+
+      <!-- Evolución -->
       <div class="ui-card ui-card--elev evo-card" id="evolutionCard">
         <div class="evo-head">
           <span class="ui-section-title">Evolución de peso</span>
@@ -110,12 +140,22 @@ const Home = {
         </div>
       </div>
 
-      <!-- 🩺 Salud general -->
-      <div id="healthStatusCard" class="health-status-card">
-        <div class="skeleton sk-line" style="width:40%;margin:0 auto;"></div>
+      <!-- Tareas -->
+      <div class="home-section">
+        <div class="home-sec-header">
+          <div class="home-sec-title">Tareas pendientes</div>
+          <button class="btn-add" onclick="Home.openTaskForm()">+ Añadir</button>
+        </div>
+        <div id="tasksList">${skeletonList(2)}</div>
+        <div id="completedSection" style="margin-top:12px;">
+          <button class="btn-completed-toggle" id="completedToggleBtn" onclick="Home.toggleCompleted()">
+            ${Icon.get('clipboard',16)} Ver historial de tareas completadas
+          </button>
+          <div id="completedList" style="display:none;margin-top:10px;"></div>
+        </div>
       </div>
 
-      <!-- F. Actividad reciente -->
+      <!-- Actividad reciente -->
       <div class="home-section">
         <div class="home-sec-header">
           <div class="home-sec-title">Actividad reciente</div>
@@ -124,10 +164,10 @@ const Home = {
         <div id="recentActivity">${skeletonList(3)}</div>
       </div>
 
-      <!-- G. Consejos por edad y raza -->
+      <!-- Consejos por edad y raza -->
       <div id="tipsCard"></div>
 
-      <!-- #9 Resumen mensual -->
+      <!-- Resumen mensual -->
       <div class="home-section">
         <div class="home-sec-header">
           <div class="home-sec-title">Este mes</div>
@@ -139,31 +179,15 @@ const Home = {
         <button class="btn-annual-stats" onclick="Home.showAnnualStats()">
           ${Icon.get('chart',17)} Ver resumen anual
         </button>
-      </div>
-
-      <!-- Entrada de foto para la acción rápida -->
-      <input type="file" id="quickPhotoInput" accept="image/*" style="display:none" onchange="Album.handleUpload(event)">
-    `;
-
-    addFABMenu([
-      { icon:Icon.get('activity',22), label:'Actividad', onClick:()=>this.openActivityForm() },
-      { icon:Icon.get('note',22), label:'Tarea',     onClick:()=>this.openTaskForm() },
-    ]);
-
-    // Cargar todo en paralelo
-    this.syncWeather();
-    this.loadStats();
+      </div>`;
+    box.hidden = false;
     this.loadInfoGrid();
     this.loadHealthStatus();
-    this.loadSmartMessages();
-    if (typeof Tips !== 'undefined') Tips.renderCard();
-    if (typeof Onboarding !== 'undefined') Onboarding.render();
-    this.loadUpcoming();
     this.loadEvolution();
-    this.loadMonthlyStats();
     this.loadTasks();
     this.loadRecentActivity();
-    this.loadMemory();
+    if (typeof Tips !== 'undefined') Tips.renderCard();
+    this.loadMonthlyStats();
   },
 
   // Recuerdo del día (lo dibuja diary.js; si ese módulo no cargó, la sección queda vacía)
@@ -171,34 +195,25 @@ const Home = {
     if (typeof Diary !== 'undefined' && Diary.loadMemory) Diary.loadMemory();
   },
 
-  // ── A. Hero: foto integrada al fondo con degradado ──
+  // ── A. Hero: la foto de la mascota es la protagonista ──
   heroHTML(pet) {
-    const tienFoto = !!pet.photoUrl;
-    const edad  = pet.birthDate ? calcAge(pet.birthDate) : '';
-    const raza  = pet.breed ? sanitize(pet.breed) : '';
-    const nace  = pet.birthDate ? formatDate(pet.birthDate) : '';
-    const peso  = pet.currentWeight ? `${sanitize(String(pet.currentWeight))} ${sanitize(String(pet.weightUnit || 'kg'))}` : '';
+    const tieneFoto = !!pet.photoUrl;
+    const partes = [
+      pet.breed ? sanitize(pet.breed) : '',
+      pet.birthDate ? calcAge(pet.birthDate) : '',
+      pet.currentWeight ? `${sanitize(String(pet.currentWeight))} ${sanitize(String(pet.weightUnit || 'kg'))}` : '',
+    ].filter(Boolean);
     return `
-      <div class="dash-hero ui-card ui-card--hero stagger-item" id="dashHero">
-        <div class="dash-hero-photo${tienFoto ? '' : ' is-empty'}" ${tienFoto ? 'onclick="Profile.viewPhoto()" role="button" aria-label="Ver foto"' : ''}>
-          ${tienFoto
-            ? `<img src="${Safe.url(pet.photoUrl)}" alt="${Safe.attr(pet.name)}">`
-            : `<div class="dash-hero-paw">${Icon.get('paw', 72)}</div>`}
-        </div>
-        <div class="dash-hero-body">
-          <span class="ui-chip" id="heroStatus">${Icon.get('activity', 13)} Revisando…</span>
-          <h2 class="dash-hero-name">${sanitize(pet.name)}</h2>
-          <div class="dash-hero-meta">${raza ? `<span class="hm-breed">${raza}</span>` : ''}${edad ? `<span class="hm-age">${edad}</span>` : ''}</div>
-          <div class="dash-hero-facts">
-            ${nace ? `<span class="ui-chip">${Icon.get('cake', 13)} ${nace}</span>` : ''}
-            ${peso ? `<span class="ui-chip ui-chip--primary">${Icon.get('scale', 13)} ${peso}</span>` : ''}
-          </div>
-          <button class="dash-hero-link" onclick="navigate('perfil')">Ver perfil completo ${Icon.get('chevronRight', 14)}</button>
-        </div>
-        <div class="dash-hero-stats" id="petBadges">
-          <div class="dash-hero-stat"><b>—</b><span>Vacunas</span></div>
-          <div class="dash-hero-stat"><b>—</b><span>Fotos</span></div>
-          <div class="dash-hero-stat"><b>—</b><span>Actividades</span></div>
+      <div class="home-hero${tieneFoto ? '' : ' is-empty'} stagger-item" id="dashHero" onclick="navigate('perfil')" role="button" tabindex="0"
+        aria-label="Ver el perfil de ${Safe.attr(pet.name)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();navigate('perfil');}">
+        ${tieneFoto
+          ? `<img class="home-hero-img" src="${Safe.url(optimizedUrl(pet.photoUrl, 900))}" alt="">`
+          : `<div class="home-hero-paw">${Icon.get('paw', 84)}</div>`}
+        <div class="home-hero-shade"></div>
+        <div class="home-hero-body">
+          <span class="ui-chip home-hero-chip" id="heroStatus">${Icon.get('activity', 14)} Revisando…</span>
+          <h2 class="home-hero-name">${sanitize(pet.name)}</h2>
+          ${partes.length ? `<p class="home-hero-meta">${partes.join(' · ')}</p>` : ''}
         </div>
       </div>`;
   },
@@ -219,27 +234,41 @@ const Home = {
     ).join('');
   },
 
-  // ── C. Acciones rápidas ──
+  // ── B. Accesos rápidos: los 3 más usados + "Más" con todo lo demás ──
+  QUICK_ALL: [
+    ['weight',   'scale',     'Peso'],
+    ['height',   'ruler',     'Altura'],
+    ['meal',     'bowl',      'Comida'],
+    ['walk',     'route',     'Paseo'],
+    ['activity', 'activity',  'Actividad'],
+    ['vet',      'hospital',  'Veterinario'],
+    ['med',      'pill',      'Medicina'],
+    ['photo',    'camera',    'Foto'],
+    ['task',     'clipboard', 'Tarea'],
+  ],
   quickActionsHTML() {
-    const acciones = [
-      ['weight',   'scale',    'Peso'],
-      ['height',   'ruler',    'Altura'],
-      ['meal',     'bowl',     'Comida'],
-      ['walk',     'route',    'Paseo'],
-      ['activity', 'activity', 'Actividad'],
-      ['vet',      'hospital', 'Veterinario'],
-      ['med',      'pill',     'Medicina'],
-      ['photo',    'camera',   'Foto'],
-    ];
+    const top = ['weight', 'meal', 'walk'].map(k => this.QUICK_ALL.find(q => q[0] === k));
     return `
-      <div class="ui-section-head quick-head"><span class="ui-section-title">Registro rápido</span></div>
-      <div class="quick-grid">
-        ${acciones.map(([k, ic, label]) => `
-          <button class="ui-action" onclick="Home.quick('${k}')" aria-label="${label}">
-            ${Icon.badge(ic, 'primary', 20)}
-            <span>${label}</span>
+      <nav class="h2-quick" aria-label="Registro rápido">
+        ${top.map(([k, ic, label]) => `
+          <button class="h2-q" onclick="Home.quick('${k}')">
+            <span class="h2-q-ic">${Icon.get(ic, 24)}</span><span>${label}</span>
           </button>`).join('')}
-      </div>`;
+        <button class="h2-q" onclick="Home.openQuickSheet()" aria-haspopup="dialog">
+          <span class="h2-q-ic is-main">${Icon.get('plus', 24)}</span><span>Más</span>
+        </button>
+      </nav>`;
+  },
+
+  openQuickSheet() {
+    if (typeof haptic === 'function') haptic(6);
+    openModal('¿Qué quieres registrar?', `
+      <div class="h2-sheet">
+        ${this.QUICK_ALL.map(([k, ic, label]) => `
+          <button class="h2-sheet-btn" onclick="Home.quick('${k}')">
+            <span class="h2-q-ic">${Icon.get(ic, 22)}</span><span>${label}</span>
+          </button>`).join('')}
+      </div>`);
   },
 
   quick(kind) {
@@ -252,7 +281,8 @@ const Home = {
       activity: () => this.openActivityForm(null, null, 'Juego'),
       vet:      () => Health.openForm('vetVisits'),
       med:      () => Health.openForm('medications'),
-      photo:    () => document.getElementById('quickPhotoInput')?.click(),
+      photo:    () => { closeModal(); document.getElementById('quickPhotoInput')?.click(); },
+      task:     () => this.openTaskForm(),
     };
     try {
       if (typeof haptic === 'function') haptic(6);
@@ -270,14 +300,17 @@ const Home = {
     // Las escrituras invalidan la caché solas (installWriteInvalidation); si eso no estuviera disponible, se hace a mano
     if (!window.__pcWriteHook) ['vetVisits', 'medications', 'photos', 'activities', 'diary'].forEach(c => invalidateCache(c));
     this.updateHero();
-    this.loadStats();
     this.loadInfoGrid();
     this.loadUpcoming();
-    this.loadRecentActivity();
-    this.loadEvolution();
-    this.loadMonthlyStats();
-    this.loadHealthStatus();
     this.loadMemory();
+    // Lo de "Más sobre…" solo si está abierto (si no, sus elementos no existen y no se lee nada)
+    if (document.getElementById('homeMore') && !document.getElementById('homeMore').hidden) {
+      this.loadRecentActivity();
+      this.loadEvolution();
+      this.loadMonthlyStats();
+      this.loadHealthStatus();
+      this.loadTasks();
+    }
   },
 
   // Saltar a una pestaña concreta de Salud desde un indicador
@@ -399,10 +432,9 @@ const Home = {
     }
 
     return `
-      <div class="weather-icon">${Icon.get(isNight && (code===0||code===1) ? 'moon' : wInfo.icon, 40)}</div>
+      <div class="weather-icon">${Icon.get(isNight && (code===0||code===1) ? 'moon' : wInfo.icon, 34)}</div>
       <div class="weather-info">
-        <div class="weather-temp">${temp}°C</div>
-        <div class="weather-desc">${wInfo.desc}</div>
+        <div class="weather-main"><span class="weather-temp">${temp}°C</span><span class="weather-desc">${wInfo.desc}</span></div>
         <div class="weather-tip">${tip}</div>
       </div>`;
   },
@@ -684,13 +716,13 @@ const Home = {
       // Estado general en el hero (a partir de los mismos datos)
       const chip = document.getElementById('heroStatus');
       if (chip) {
-        let cls = '', ic = 'shield', txt = 'Seguimiento al día';
+        let cls = '', ic = 'check', txt = 'Todo al día';
         if (vac.st === 'overdue' || dew.st === 'overdue') { cls = 'ui-chip--danger';  ic = 'alert'; txt = 'Requiere atención'; }
         else if (vac.st === 'soon' || dew.st === 'soon') { cls = 'ui-chip--warning'; ic = 'bell';  txt = 'Evento próximo'; }
         else if (vac.st === 'none' && dew.st === 'none') { cls = '';                 ic = 'info';  txt = 'Sin registros de salud'; }
         else                                             { cls = 'ui-chip--success'; }
-        chip.className = 'ui-chip ' + cls;
-        chip.innerHTML = Icon.get(ic, 13) + ' ' + txt;
+        chip.className = 'ui-chip home-hero-chip ' + cls;
+        chip.innerHTML = Icon.get(ic, 14) + ' ' + txt;
       }
     } catch(e) { console.error('Bienestar:', e); }
   },
@@ -713,6 +745,7 @@ const Home = {
   },
 
   scrollToRecent() {
+    if (!document.getElementById('recentActivity')) this.toggleMore(true);
     const el = document.getElementById('recentActivity');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   },
@@ -983,7 +1016,7 @@ const Home = {
         const v = d.data();
         if (v.nextDate) {
           const days = Math.ceil((new Date(v.nextDate+'T00:00:00')-now)/86400000);
-          if (days >= -30) events.push({ icon:'syringe', title:`Vacuna: ${v.name}`, name:v.name, date:v.nextDate, days, type:'salud' });
+          if (days >= -30) events.push({ icon:'syringe', title:`Vacuna: ${v.name}`, kind:'Vacuna', detail:v.name, name:v.name, date:v.nextDate, days, type:'salud', tab:'vaccines' });
         }
       });
 
@@ -992,7 +1025,7 @@ const Home = {
         const w = d.data();
         if (w.nextDate) {
           const days = Math.ceil((new Date(w.nextDate+'T00:00:00')-now)/86400000);
-          if (days >= -30) events.push({ icon:'bug', title:`Desparasitación: ${w.product}`, name:w.product, date:w.nextDate, days, type:'salud' });
+          if (days >= -30) events.push({ icon:'bug', title:`Desparasitación: ${w.product}`, kind:'Desparasitación', detail:w.product, name:w.product, date:w.nextDate, days, type:'salud', tab:'dewormings' });
         }
       });
 
@@ -1001,7 +1034,7 @@ const Home = {
         const t = d.data();
         if (t.dueDate) {
           const days = Math.ceil((new Date(t.dueDate+'T00:00:00')-now)/86400000);
-          events.push({ icon:'note', title:t.type, date:t.dueDate, days, type:'tarea' });
+          events.push({ icon:'note', title:t.type, kind:t.type, detail:'Tarea', id:d.id, date:t.dueDate, days, type:'tarea' });
         }
       });
 
@@ -1016,6 +1049,9 @@ const Home = {
           const nombres = g.map(e => sanitize(e.name || '')).filter(Boolean);
           const resto = nombres.length - 2;
           g[0].title = `${plural} (${g.length}): ${nombres.slice(0, 2).join(', ')}${resto > 0 ? ` y ${resto} más` : ''}`;
+          g[0].kind = `${plural} (${g.length})`;
+          g[0].detail = `${nombres.slice(0, 2).join(', ')}${resto > 0 ? ` y ${resto} más` : ''}`;
+          g[0].preEscaped = true;
         });
       };
       colapsar('syringe', 'Vacunas');
@@ -1039,26 +1075,35 @@ const Home = {
 
       if (upcoming.length === 0) {
         if (section) section.style.display = '';
-        list.innerHTML = '<p style="color:var(--text2);font-size:0.85rem;padding:4px 0;">Nada pendiente por ahora</p>';
+        list.innerHTML = `<div class="h2-empty">${Icon.get('check', 20)}<span>Nada pendiente por ahora</span></div>`;
         return;
       }
       if (section) section.style.display = '';
 
+      const MESES = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
       list.innerHTML = upcoming.map(e => {
         let badge, badgeClass;
-        if (e.days < 0)      { badge = `${Math.abs(e.days)}d atrás`; badgeClass = 'urgent'; }
+        if (e.days < 0)        { badge = Math.abs(e.days) === 1 ? 'Venció ayer' : `Venció hace ${Math.abs(e.days)} días`; badgeClass = 'urgent'; }
         else if (e.days === 0) { badge = 'Hoy'; badgeClass = 'urgent'; }
         else if (e.days === 1) { badge = 'Mañana'; badgeClass = 'soon'; }
-        else if (e.days <= 7)  { badge = `${e.days}d`; badgeClass = 'soon'; }
-        else                   { badge = `${e.days}d`; badgeClass = 'ok'; }
+        else if (e.days <= 7)  { badge = `En ${e.days} días`; badgeClass = 'soon'; }
+        else                   { badge = `En ${e.days} días`; badgeClass = 'ok'; }
+        const dt = new Date(e.date + 'T00:00:00');
+        const kind = sanitize(e.kind || e.title || '');
+        const detail = e.preEscaped ? (e.detail || '') : sanitize(e.detail || '');
+        const go = e.type === 'salud' ? `Home.goHealth('${e.tab}')` : '';
+        const check = e.type === 'tarea' && e.id
+          ? `<button class="h2-ev-check" onclick="event.stopPropagation();Home.completeTask('${Safe.id(e.id)}')" aria-label="Marcar ${Safe.attr(e.kind || 'tarea')} como hecha">${Icon.get('check', 18)}</button>`
+          : '';
         return `
-          <div class="upcoming-item stagger-item" onclick="navigate('${e.type==='salud'?'salud':'inicio'}')">
-            <div class="upcoming-icon">${Icon.get(e.icon, 20)}</div>
+          <div class="upcoming-item h2-ev stagger-item"${go ? ` onclick="${go}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'){${go};}"` : ''}>
+            <div class="h2-ev-date"><b>${dt.getDate()}</b><span>${MESES[dt.getMonth()]}</span></div>
             <div class="upcoming-info">
-              <div class="upcoming-title">${sanitize(e.title)}</div>
-              <div class="upcoming-date">${formatDate(e.date)}</div>
+              <div class="upcoming-title">${kind}</div>
+              ${detail ? `<div class="upcoming-date">${detail}</div>` : ''}
             </div>
             <span class="upcoming-badge ${badgeClass}">${badge}</span>
+            ${check}
           </div>`;
       }).join('');
     } catch(e) {
@@ -1325,17 +1370,17 @@ const Home = {
     const type=document.getElementById('tType').value; const date=document.getElementById('tDate').value;
     const priority=document.getElementById('tPriority')?.value||'media';
     if(!date){markInvalid('tDate','La fecha es requerida');return;} showLoading(true);
-    try{await subRef('tasks').add({type,dueDate:date,priority,notes:sanitize(document.getElementById('tNotes').value.trim()),completed:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()});closeModal();showToast('Tarea agregada','success');await this.loadTasks();
+    try{await subRef('tasks').add({type,dueDate:date,priority,notes:sanitize(document.getElementById('tNotes').value.trim()),completed:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()});invalidateCache('tasks');closeModal();showToast('Tarea agregada','success');await this.loadTasks();this.loadUpcoming();
       if (typeof Calendar !== 'undefined' && Calendar._back) { const back = Calendar._back; Calendar._back = null; setTimeout(() => Calendar.open(back), 320); }}
     catch(e){showToast('Error al guardar','error');}finally{showLoading(false);}
   },
   async completeTask(id){
     showLoading(true);
-    try{await subRef('tasks').doc(id).update({completed:true,completedAt:firebase.firestore.FieldValue.serverTimestamp()});showToast('Tarea completada','success');await this.loadTasks();}
+    try{await subRef('tasks').doc(id).update({completed:true,completedAt:firebase.firestore.FieldValue.serverTimestamp()});invalidateCache('tasks');showToast('Tarea completada','success');await this.loadTasks();this.loadUpcoming();}
     catch(e){showToast('Error','error');}finally{showLoading(false);}
   },
   async deleteTask(id){
-    showConfirm('¿Eliminar tarea?','Esta acción no se puede deshacer.',async()=>{showLoading(true);try{await subRef('tasks').doc(id).delete();showToast('Eliminada','info');await this.loadTasks();}catch(e){showToast('Error','error');}finally{showLoading(false);}});
+    showConfirm('¿Eliminar tarea?','Esta acción no se puede deshacer.',async()=>{showLoading(true);try{await subRef('tasks').doc(id).delete();invalidateCache('tasks');showToast('Eliminada','info');await this.loadTasks();this.loadUpcoming();}catch(e){showToast('Error','error');}finally{showLoading(false);}});
   },
 
   openActivityForm(editId=null, editData=null, presetType=null){

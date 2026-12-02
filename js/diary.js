@@ -348,9 +348,9 @@ const Diary = {
       const label = m.anniversary ? 'Un día como hoy · ' + this.ago(m.days) : 'Recuerdo · ' + this.ago(m.days);
       const head = m.title || m.milestone || (m.src === 'photo' ? 'Una foto del álbum' : 'Del diario');
       host.innerHTML = `
-        <div class="dy-memory" onclick="${click}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${click};}">
+        <div class="dy-memory${m.photoUrl ? ' dy-memory--photo' : ''}" onclick="${click}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${click};}">
           ${m.photoUrl
-            ? `<img class="dy-mem-img" src="${this._a(thumbUrl(m.photoUrl, 240))}" alt="" loading="lazy">`
+            ? `<img class="dy-mem-img" src="${this._a(optimizedUrl(m.photoUrl, 800))}" alt="" loading="lazy">`
             : `<span class="dy-mem-ic">${Icon.badge(m.milestone ? (this.MILESTONES[m.milestone] || 'trophy') : 'heart', 'primary', 24)}</span>`}
           <div class="dy-mem-info">
             <div class="dy-mem-label">${Icon.get('heart', 13)} ${label}</div>

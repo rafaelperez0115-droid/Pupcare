@@ -598,6 +598,13 @@ function applyFontSize(size) {
 function updateHeaderPhoto(url) {
   const el = document.getElementById('headerPhoto');
   if (el && url) el.src = url;
+  // La foto de la mascota ocupa el cuadro de la izquierda (junto al nombre)
+  const logo = document.getElementById('headerLogoImg');
+  if (!logo) return;
+  const real = url && !/paw\.svg$/.test(url);
+  if (!logo.dataset.paw) logo.dataset.paw = logo.innerHTML;
+  logo.classList.toggle('has-photo', !!real);
+  logo.innerHTML = real ? '<img src="' + Safe.url(thumbUrl(url, 120)) + '" alt="">' : logo.dataset.paw;
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -607,7 +614,7 @@ function updateHeaderPhoto(url) {
 function updatePetTitle(name) {
   const el = document.getElementById('headerPetTitle');
   if (el) {
-    el.innerHTML = `${sanitize(name || 'PupCare')} <span style="font-size:0.7em;color:var(--text2);">▾</span>`;
+    el.innerHTML = `${sanitize(name || 'PupCare')} <span class="header-caret" aria-hidden="true">${Icon.get('chevronDown', 16)}</span>`;
   }
 }
 
