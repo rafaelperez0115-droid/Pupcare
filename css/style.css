@@ -4878,3 +4878,50 @@ button:active:not(:disabled) {
 .cal-export { margin-top: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .cal-export:disabled { opacity: 0.5; }
 .cal-hint { font-size: 0.72rem; color: var(--text3); text-align: center; line-height: 1.45; margin-top: 4px; }
+
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   v46 — Diario y recuerdos
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+#memoryCard:empty { display: none; }
+.dy-memory { display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 12px; border-radius: var(--radius); border: 1px solid rgba(var(--primary-rgb), 0.38); background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.18), rgba(var(--primary-rgb), 0.05)); transition: background var(--tr); }
+.dy-memory:active { background: rgba(var(--primary-rgb), 0.22); }
+.dy-mem-img { flex-shrink: 0; width: 64px; height: 64px; border-radius: 14px; object-fit: cover; background: var(--card2); }
+.dy-mem-ic { flex-shrink: 0; display: grid; place-items: center; }
+.dy-mem-ic .ui-icon-badge { width: 54px; height: 54px; border-radius: 16px; }
+.dy-mem-info { flex: 1; min-width: 0; }
+.dy-mem-label { display: flex; align-items: center; gap: 5px; font-size: 0.72rem; font-weight: 800; color: var(--primary-light); }
+.dy-mem-title { font-weight: 800; font-size: 0.95rem; color: var(--text); margin-top: 2px; overflow-wrap: anywhere; }
+.dy-mem-text { font-size: 0.8rem; color: var(--text2); margin-top: 2px; line-height: 1.4; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.dy-wrap { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+.dy-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.dy-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.dy-filter { font: inherit; font-size: 0.78rem; font-weight: 700; color: var(--text2); background: var(--card2); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 6px 12px; cursor: pointer; }
+.dy-filter b { font-weight: 800; margin-left: 2px; }
+.dy-filter.active { color: #fff; background: var(--primary); border-color: var(--primary); }
+.dy-month { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text3); margin: 10px 2px 0; }
+.dy-none { font-size: 0.86rem; color: var(--text2); text-align: center; padding: 18px 0; }
+.dy-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.dy-card.is-milestone { border-color: rgba(var(--warning-rgb), 0.45); }
+.dy-card.is-open { border-color: var(--primary); }
+.dy-main { display: flex; align-items: flex-start; gap: 12px; width: 100%; text-align: left; padding: 12px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.dy-date { flex-shrink: 0; width: 44px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0; border-radius: 10px; background: var(--card2); line-height: 1.1; }
+.dy-date b { font-size: 1.15rem; color: var(--text); }
+.dy-date span { font-size: 0.66rem; font-weight: 800; text-transform: uppercase; color: var(--text2); }
+.dy-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.dy-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+.dy-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 0.7rem; font-weight: 800; border-radius: var(--radius-pill); padding: 3px 8px; }
+.dy-title { font-weight: 800; font-size: 0.95rem; color: var(--text); overflow-wrap: anywhere; }
+.dy-text { font-size: 0.82rem; color: var(--text2); line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.dy-card.is-open .dy-text { display: block; overflow: visible; -webkit-line-clamp: unset; }
+.dy-thumb { flex-shrink: 0; width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: var(--card2); }
+.dy-detail { padding: 0 12px 12px; }
+.dy-photo { display: block; width: 100%; max-height: 320px; object-fit: cover; border-radius: 12px; margin-bottom: 10px; background: var(--card2); }
+.dy-actions { display: flex; gap: 8px; }
+.dy-actions .petcard-btn { flex: 1; }
+.dy-del { color: var(--danger); border-color: var(--danger); }
+.dy-pick img { display: block; width: 100%; max-height: 200px; object-fit: cover; border-radius: 12px; background: var(--card2); }
+.dy-pick-actions { display: flex; gap: 8px; margin-top: 8px; }
+.dy-pick-actions .petcard-btn { flex: 1; }
+.dy-add-photo { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
