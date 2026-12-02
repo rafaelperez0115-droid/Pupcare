@@ -10,7 +10,7 @@ const Search = {
 
 function openSearch() {
   if (!PET_ID) {
-    showToast('Primero configura el perfil de tu mascota 🐾', 'info');
+    showToast('Primero configura el perfil de tu mascota', 'info');
     return;
   }
   const overlay = document.getElementById('searchOverlay');
@@ -47,7 +47,7 @@ function clearSearch() {
 function resetSearchResults() {
   document.getElementById('searchResults').innerHTML = `
     <div class="search-hint">
-      <div style="font-size:2.5rem;margin-bottom:10px;">🔍</div>
+      <div class="search-hint-ic">${Icon.get('search',40)}</div>
       <p>Busca en todo el historial de tu mascota</p>
       <p style="font-size:0.8rem;margin-top:6px;">Vacunas, medicamentos, notas, actividades, visitas y más</p>
     </div>`;
@@ -75,62 +75,62 @@ async function preloadSearchData() {
     const records = [];
 
     vac.docs.forEach(d => { const v=d.data(); records.push({
-      cat:'Vacunas', icon:'💉', view:'salud',
+      cat:'Vacunas', icon:'syringe', view:'salud',
       title:v.name, sub:formatDate(v.date)+(v.brand?' · '+v.brand:''),
       text:`${v.name} ${v.brand||''} ${v.notes||''}`.toLowerCase(),
     });});
 
     dew.docs.forEach(d => { const w=d.data(); records.push({
-      cat:'Desparasitaciones', icon:'🐛', view:'salud',
+      cat:'Desparasitaciones', icon:'bug', view:'salud',
       title:w.product, sub:formatDate(w.date)+(w.type?' · '+w.type:''),
       text:`${w.product} ${w.type||''} ${w.dose||''}`.toLowerCase(),
     });});
 
     vet.docs.forEach(d => { const v=d.data(); records.push({
-      cat:'Visitas veterinarias', icon:'🏥', view:'salud',
+      cat:'Visitas veterinarias', icon:'hospital', view:'salud',
       title:v.reason, sub:formatDate(v.date)+(v.vet?' · Dr. '+v.vet:''),
       text:`${v.reason} ${v.vet||''} ${v.diagnosis||''} ${v.treatment||''}`.toLowerCase(),
     });});
 
     med.docs.forEach(d => { const m=d.data(); records.push({
-      cat:'Medicamentos', icon:'💊', view:'salud',
+      cat:'Medicamentos', icon:'pill', view:'salud',
       title:m.name, sub:(m.dose||'')+(m.frequency?' · '+m.frequency:''),
       text:`${m.name} ${m.dose||''} ${m.frequency||''} ${m.notes||''}`.toLowerCase(),
     });});
 
     notes.docs.forEach(d => { const n=d.data(); records.push({
-      cat:'Notas de comportamiento', icon:'📝', view:'salud',
+      cat:'Notas de comportamiento', icon:'note', view:'salud',
       title:n.mood||'Nota', sub:formatDate(n.date)+(n.text?' · '+n.text.slice(0,40):''),
       text:`${n.mood||''} ${n.text||''}`.toLowerCase(),
     });});
 
     acts.docs.forEach(d => { const a=d.data(); records.push({
-      cat:'Actividades', icon:'🏃', view:'inicio',
+      cat:'Actividades', icon:'activity', view:'inicio',
       title:a.type, sub:formatDate(a.date)+(a.duration?' · '+a.duration:''),
       text:`${a.type} ${a.duration||''} ${a.distance||''} ${a.note||''}`.toLowerCase(),
     });});
 
     exps.docs.forEach(d => { const e=d.data(); records.push({
-      cat:'Gastos', icon:'💰', view:'perfil',
+      cat:'Gastos', icon:'wallet', view:'perfil',
       title:`${e.category||'Gasto'} — RD$${(parseFloat(e.amount)||0).toLocaleString('es-DO',{minimumFractionDigits:2})}`,
       sub:formatDate(e.date)+(e.note?' · '+e.note:''),
       text:`${e.category||''} ${e.note||''} gasto ${e.amount||''}`.toLowerCase(),
     });});
 
     care.docs.forEach(d => { const c=d.data(); records.push({
-      cat:'Cuidados', icon:'🛁', view:'cuidados',
+      cat:'Cuidados', icon:'droplet', view:'cuidados',
       title:c.type, sub:formatDate(c.date)+(c.product?' · '+c.product:''),
       text:`${c.type} ${c.product||''} ${c.notes||''}`.toLowerCase(),
     });});
 
     feed.docs.forEach(d => { const f=d.data(); records.push({
-      cat:'Alimentación', icon:'🍽️', view:'comida',
+      cat:'Alimentación', icon:'bowl', view:'comida',
       title:f.foodType||'Comida', sub:formatDate(f.date)+(f.amount?' · '+f.amount+(f.unit||'g'):''),
       text:`${f.foodType||''}`.toLowerCase(),
     });});
 
     photos.docs.forEach(d => { const p=d.data(); if(p.caption) records.push({
-      cat:'Fotos', icon:'📸', view:'album',
+      cat:'Fotos', icon:'camera', view:'album',
       title:p.caption, sub:p.date?formatDate(p.date+'-01'):'Álbum',
       text:`${p.caption}`.toLowerCase(),
     });});
@@ -159,12 +159,12 @@ async function doSearch(query) {
 
   // Asegurar que los datos estén cargados
   if (!Search.cache || Search.cachePetId !== PET_ID) {
-    results.innerHTML = '<div class="search-loading">🔍 Cargando datos...</div>';
+    results.innerHTML = '<div class="search-loading">' + Icon.get('search',16) + ' Cargando datos...</div>';
     await preloadSearchData();
   }
 
   if (!Search.cache) {
-    results.innerHTML = '<div class="search-empty"><div class="empty-icon">⚠️</div><p>No se pudieron cargar los datos</p></div>';
+    results.innerHTML = '<div class="search-empty"><div class="empty-icon">' + Icon.get('alert',34) + '</div><p>No se pudieron cargar los datos</p></div>';
     return;
   }
 
@@ -177,7 +177,7 @@ async function doSearch(query) {
   if (matches.length === 0) {
     results.innerHTML = `
       <div class="search-empty">
-        <div class="empty-icon">🔍</div>
+        <div class="empty-icon">${Icon.get('search',34)}</div>
         <p>Sin resultados para "${sanitize(query)}"</p>
         <p style="font-size:0.8rem;margin-top:6px;">Intenta con otras palabras</p>
       </div>`;
@@ -199,7 +199,7 @@ async function doSearch(query) {
     items.forEach(item => {
       html += `
         <div class="search-result-item" onclick="goToSearchResult('${item.view}')">
-          <div class="search-result-icon">${item.icon}</div>
+          <div class="search-result-icon">${Icon.badge(item.icon,'primary',18)}</div>
           <div class="search-result-info">
             <div class="search-result-title">${highlightMatch(item.title, words)}</div>
             <div class="search-result-sub">${highlightMatch(item.sub, words)}</div>

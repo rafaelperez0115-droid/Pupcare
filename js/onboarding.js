@@ -10,35 +10,35 @@ const Onboarding = {
   STEPS: [
     {
       id: 'photo',
-      icon: '📸',
+      icon: 'camera',
       label: 'Sube la primera foto',
       sub: 'El álbum guarda su historia y alimenta el análisis IA',
       action: () => { navigate('album'); },
     },
     {
       id: 'weight',
-      icon: '⚖️',
+      icon: 'scale',
       label: 'Registra su peso',
       sub: 'Para seguir su crecimiento mes a mes',
       action: () => { navigate('perfil'); setTimeout(() => Profile.openWeight(), 400); },
     },
     {
       id: 'vaccine',
-      icon: '💉',
+      icon: 'syringe',
       label: 'Añade sus vacunas',
       sub: 'Escanea la tarjeta con IA o regístralas manual',
       action: () => { navigate('salud'); },
     },
     {
       id: 'feeding',
-      icon: '🍖',
+      icon: 'bowl',
       label: 'Configura su alimentación',
       sub: 'Cuánto y qué come al día',
       action: () => { navigate('comida'); },
     },
     {
       id: 'activity',
-      icon: '🏃',
+      icon: 'activity',
       label: 'Registra una actividad',
       sub: 'Paseos, juegos, entrenamiento',
       action: () => { navigate('inicio'); setTimeout(() => Home.openActivityForm(), 400); },
@@ -91,7 +91,7 @@ const Onboarding = {
       cont.innerHTML = `
         <div class="onb-card stagger-item">
           <div class="onb-head">
-            <div class="onb-title">🚀 Primeros pasos con ${name}</div>
+            <div class="onb-title">${Icon.get('sparkles',16)} Primeros pasos con ${name}</div>
             <button class="onb-close" onclick="Onboarding.dismiss()" aria-label="Ocultar guía" title="Ocultar">${Icon.get('close',16)}</button>
           </div>
           <div class="onb-progress">
@@ -101,7 +101,7 @@ const Onboarding = {
           <div class="onb-steps">
             ${pending.slice(0, 3).map(s => `
               <button class="onb-step" onclick="Onboarding.go('${s.id}')">
-                <span class="onb-step-icon">${s.icon}</span>
+                <span class="onb-step-icon">${Icon.badge(s.icon,'primary',18)}</span>
                 <span class="onb-step-info">
                   <span class="onb-step-label">${s.label}</span>
                   <span class="onb-step-sub">${s.sub}</span>
@@ -125,6 +125,6 @@ const Onboarding = {
     localStorage.setItem(this._dismissKey(), '1');
     const cont = document.getElementById('onboardingChecklist');
     if (cont) cont.innerHTML = '';
-    showToast('Guía ocultada. ¡Explora a tu ritmo! 🐾', 'info');
+    showToast('Guía ocultada. ¡Explora a tu ritmo!', 'info');
   },
 };

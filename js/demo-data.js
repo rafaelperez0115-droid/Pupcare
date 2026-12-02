@@ -68,7 +68,7 @@ async function seedDemoData(force = false) {
     }
   }
 
-  showToast('🎮 Preparando datos de demostración...', 'info');
+  showToast('Preparando datos de demostración...', 'info');
 
   // 1. Crear la mascota demo
   const petData = {
@@ -218,8 +218,8 @@ function showDemoBanner() {
   banner.id = 'demoBanner';
   banner.className = 'demo-banner';
   banner.innerHTML = `
-    🎮 Modo demo
-    <button onclick="resetDemoData()">🔄 Reiniciar</button>
+    <span class="demo-banner-t">${Icon.get('play',14)} Modo demo</span>
+    <button onclick="resetDemoData()">${Icon.get('refresh',13)} Reiniciar</button>
     <button onclick="logout()">Salir</button>
   `;
   const shell = document.getElementById('appShell');
@@ -265,7 +265,7 @@ async function resetDemoData() {
       if (typeof updateHeaderPhoto === 'function') updateHeaderPhoto(Profile.data.photoUrl);
 
       showLoading(false);
-      showToast('✅ Demo reiniciado con datos frescos', 'success');
+      showToast('Demo reiniciado con datos frescos', 'success');
       await navigate('inicio');
     } catch(e) {
       console.error('Error al reiniciar demo:', e);

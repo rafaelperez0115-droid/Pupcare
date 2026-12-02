@@ -52,7 +52,7 @@ const PetCard = {
       a.download = file.name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast('📥 Perfil descargado', 'success');
+      showToast('Perfil descargado', 'success');
 
     } catch (e) {
       showLoading(false);
@@ -120,8 +120,8 @@ const PetCard = {
 
     // Halo decorativo detrás de la foto
     const halo = ctx.createRadialGradient(cx, 420, 80, cx, 420, 420);
-    halo.addColorStop(0, 'rgba(108,99,255,0.30)');
-    halo.addColorStop(1, 'rgba(108,99,255,0)');
+    halo.addColorStop(0, 'rgba(139,92,246,0.30)');
+    halo.addColorStop(1, 'rgba(139,92,246,0)');
     ctx.fillStyle = halo;
     ctx.fillRect(0, 60, this.W, 760);
 
@@ -129,7 +129,7 @@ const PetCard = {
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.font = '600 32px system-ui, -apple-system, sans-serif';
-    ctx.fillText('🐾  P U P C A R E', cx, 96);
+    Icon.drawWithText(ctx, 'paw', 'P U P C A R E', cx, 96, 34, 'rgba(255,255,255,0.55)', 14);
 
     // Foto circular
     const r = 225, cy = 420;
@@ -151,8 +151,7 @@ const PetCard = {
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(255,255,255,0.07)';
       ctx.fill();
-      ctx.font = '190px system-ui';
-      ctx.fillText('🐕', cx, cy + 66);
+      Icon.draw(ctx, 'paw', cx, cy, 190, 'rgba(255,255,255,0.35)', 1.3);
     }
 
     // Nombre
@@ -190,8 +189,8 @@ const PetCard = {
 
     // Estado de salud
     const rows = [
-      { icon: '💉', label: 'Vacunas', text: health.vax, ok: health.vaxOk },
-      { icon: '🐛', label: 'Desparasitación', text: health.dew, ok: health.dewOk },
+      { icon: 'syringe', label: 'Vacunas', text: health.vax, ok: health.vaxOk },
+      { icon: 'bug', label: 'Desparasitación', text: health.dew, ok: health.dewOk },
     ];
     rows.forEach((row, i) => {
       const y = 1085 + i * 84;
@@ -199,7 +198,8 @@ const PetCard = {
       ctx.textAlign = 'left';
       ctx.font = '400 34px system-ui, -apple-system, sans-serif';
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(`${row.icon}  ${row.label}`, 122, y + 45);
+      Icon.draw(ctx, row.icon, 146, y + 34, 38, 'rgba(255,255,255,0.7)', 1.8);
+      ctx.fillText(row.label, 182, y + 45);
       ctx.textAlign = 'right';
       ctx.fillStyle = row.ok === false ? THEME.warning : row.ok ? THEME.success : 'rgba(255,255,255,0.5)';
       ctx.font = '700 32px system-ui, -apple-system, sans-serif';

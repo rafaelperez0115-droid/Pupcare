@@ -17,12 +17,12 @@ const ScanAI = {
       ? 'la tarjeta de vacunación completa'
       : 'el desparasitante o su registro';
     const tip = type === 'vaccines'
-      ? '💡 La IA leerá <strong>todas las aplicaciones</strong> de la tarjeta. Que se vea la tabla completa, con buena luz y sin sombras.'
-      : '💡 Asegúrate de que el texto se vea nítido y con buena luz.';
+      ? Icon.get('bulb',15) + '<span>La IA leerá <strong>todas las aplicaciones</strong> de la tarjeta. Que se vea la tabla completa, con buena luz y sin sombras.</span>'
+      : Icon.get('bulb',15) + '<span>Asegúrate de que el texto se vea nítido y con buena luz.</span>';
 
-    openModal('📷 Escanear con IA', `
+    openModal('Escanear con IA', `
       <div class="scan-intro">
-        <div class="scan-intro-icon">📷</div>
+        <div class="scan-intro-icon">${Icon.badge('camera','primary',30)}</div>
         <p class="scan-intro-text">
           Toma una foto de <strong>${label}</strong> y la IA extraerá los datos automáticamente.
         </p>
@@ -36,11 +36,11 @@ const ScanAI = {
 
       <button class="btn-primary btn-full" onclick="document.getElementById('scanCamera').click()"
         style="margin-bottom:10px;">
-        📸 Tomar foto con la cámara
+        ${Icon.get('camera',17)} Tomar foto con la cámara
       </button>
       <button class="btn-outline btn-full" onclick="document.getElementById('scanGallery').click()"
         style="margin-bottom:16px;">
-        🖼️ Elegir de la galería
+        ${Icon.get('image',17)} Elegir de la galería
       </button>
     `);
   },
@@ -241,7 +241,7 @@ Responde ÚNICAMENTE con un objeto JSON válido (sin markdown, sin backticks):
     if (!body) return;
     body.innerHTML = `
       <div class="growth-loading">
-        <div class="growth-loading-icon">🔍</div>
+        <div class="growth-loading-icon">${Icon.badge('search','primary',30)}</div>
         <div class="growth-loading-title">Leyendo la imagen...</div>
         <div class="growth-loading-bar"><div class="growth-loading-fill" style="width:60%;"></div></div>
         <p class="growth-loading-sub">La IA está extrayendo los datos</p>
@@ -273,19 +273,19 @@ Responde ÚNICAMENTE con un objeto JSON válido (sin markdown, sin backticks):
       </div>
       ${dupCount ? `
         <div class="scan-dup-warn">
-          ♻️ ${dupCount} ${dupCount===1?'aplicación ya está registrada':'aplicaciones ya están registradas'} y vienen desmarcadas para no duplicar.
+          ${Icon.get('info',15)} <span>${dupCount} ${dupCount===1?'aplicación ya está registrada':'aplicaciones ya están registradas'} y vienen desmarcadas para no duplicar.</span>
         </div>` : ''}`;
 
     const cards = apps.map((a, i) => this.appCard(a, i, isVaccine)).join('');
 
-    openModal('✏️ Revisar lo escaneado', `
+    openModal('Revisar lo escaneado', `
       ${banner}
       <div id="scanApps">${cards}</div>
 
       <button class="btn-primary btn-full" onclick="ScanAI.save()" style="margin-top:6px;margin-bottom:10px;">${Icon.get('check',17)} Guardar seleccionadas
       </button>
       <button class="btn-outline btn-full" onclick="ScanAI.start('${this._type}')" style="margin-bottom:16px;">
-        🔄 Escanear otra foto
+        ${Icon.get('refresh',17)} Escanear otra foto
       </button>
     `);
   },
@@ -461,7 +461,7 @@ Responde ÚNICAMENTE con un objeto JSON válido (sin markdown, sin backticks):
 
       closeModal();
       const n = toSave.length;
-      showToast(`✅ ${n} aplicaci${n!==1?'ones guardadas':'ón guardada'}`, 'success');
+      showToast(`${n} aplicaci${n!==1?'ones guardadas':'ón guardada'}`, 'success');
       if (typeof Health !== 'undefined') await Health.loadTab(this._type);
 
     } catch (e) {
@@ -491,15 +491,15 @@ Responde ÚNICAMENTE con un objeto JSON válido (sin markdown, sin backticks):
     const type = this._type;
     body.innerHTML = `
       <div class="empty-state" style="padding:32px 20px;">
-        <div class="empty-icon">📷</div>
+        <div class="empty-icon">${Icon.get('camera',34)}</div>
         <h4>No se pudo escanear</h4>
         <p>${sanitize(msg)}</p>
       </div>
       <button class="btn-primary btn-full" onclick="ScanAI.start('${type}')" style="margin-bottom:10px;">
-        🔄 Intentar de nuevo
+        ${Icon.get('refresh',17)} Intentar de nuevo
       </button>
       <button class="btn-outline btn-full" onclick="Health.openForm('${type}')" style="margin-bottom:16px;">
-        ✏️ Registrar manualmente
+        ${Icon.get('edit',17)} Registrar manualmente
       </button>`;
   },
 };

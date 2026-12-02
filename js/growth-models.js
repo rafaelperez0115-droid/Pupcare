@@ -38,7 +38,7 @@ const GrowthModels = {
     // Placeholder si aún no se configuran las imágenes
     return `
       <div class="dog-model-placeholder">
-        <span style="font-size:2.5rem;">🐕</span>
+        <span class="dog-model-ic">${Icon.get('paw',44)}</span>
         <span style="font-size:0.75rem;color:var(--text2);margin-top:6px;">${this.stageLabels[stage]}</span>
       </div>`;
   },

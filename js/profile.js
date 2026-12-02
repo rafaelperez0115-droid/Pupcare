@@ -24,11 +24,11 @@ const Profile = {
             alt="${sanitize(pet.name)}"
             class="profile-photo ${pet.photoUrl ? 'profile-photo-clickable' : ''}"
             onclick="Profile.viewPhoto()">
-          <button class="photo-edit-btn" onclick="Profile.changePhoto()" aria-label="Cambiar foto">📷</button>
+          <button class="photo-edit-btn" onclick="Profile.changePhoto()" aria-label="Cambiar foto">${Icon.get('camera',14)}</button>
         </div>
         <h2 class="profile-name">${sanitize(pet.name)}</h2>
         <p class="profile-breed">${sanitize(pet.breed || '')}</p>
-        ${pet.birthDate ? `<span class="profile-age">🎂 ${calcAge(pet.birthDate)}</span>` : ''}
+        ${pet.birthDate ? `<span class="profile-age">${Icon.get('cake',14)} ${calcAge(pet.birthDate)}</span>` : ''}
         <input type="file" id="photoInput" accept="image/*" style="display:none"
           onchange="Profile.handlePhotoChange(event)">
       </div>
@@ -70,7 +70,7 @@ const Profile = {
             ${this.equivHTML('weight', pet)}
             <div class="measure-actions">
               <button class="btn-primary btn-sm" onclick="Profile.openWeight()">+ Registrar</button>
-              <button class="btn-outline btn-sm" onclick="Profile.showWeightChart()">📈</button>
+              <button class="btn-outline btn-sm" onclick="Profile.showWeightChart()" aria-label="Ver historial de peso">${Icon.get('chart',16)}</button>
             </div>
           </div>
           <div class="measure-box">
@@ -81,7 +81,7 @@ const Profile = {
             ${this.equivHTML('height', pet)}
             <div class="measure-actions">
               <button class="btn-primary btn-sm" onclick="Profile.openHeight()">+ Registrar</button>
-              <button class="btn-outline btn-sm" onclick="Profile.showHeightChart()">📈</button>
+              <button class="btn-outline btn-sm" onclick="Profile.showHeightChart()" aria-label="Ver historial de altura">${Icon.get('chart',16)}</button>
             </div>
           </div>
         </div>
@@ -95,10 +95,10 @@ const Profile = {
       <div class="card">
         <div class="petcard-row">
           <button class="btn-primary petcard-btn" onclick="PetCard.share()">
-            📤 Compartir perfil
+            ${Icon.get('share',16)} Compartir perfil
           </button>
           <button class="btn-outline petcard-btn" onclick="PetCard.download()">
-            ⬇️ Descargar
+            ${Icon.get('download',16)} Descargar
           </button>
         </div>
         <p class="petcard-hint">Tarjeta con foto, datos y estado de salud — ideal para el veterinario o cuidador.</p>
@@ -107,7 +107,7 @@ const Profile = {
       <!-- Gastos -->
       <div class="card exp-card" onclick="Expenses.open()" role="button" tabindex="0">
         <div class="exp-card-row">
-          <span class="exp-card-icon">💰</span>
+          <span class="exp-card-icon">${Icon.badge('wallet','primary',22)}</span>
           <div class="exp-card-info">
             <div class="exp-card-title">Gastos</div>
             <div class="exp-card-sub">Lo invertido en ${sanitize(pet.name || 'tu mascota')}</div>
@@ -118,9 +118,9 @@ const Profile = {
 
       <!-- Gestión de mascotas -->
       <div class="card" style="display:flex;flex-direction:column;gap:10px;">
-        <button class="btn-outline btn-full" onclick="openPetSelector()">🐾 Cambiar de mascota</button>
-        <button class="btn-outline btn-full" onclick="addNewPet()">➕ Agregar otra mascota</button>
-        <button class="btn-outline btn-full" style="color:var(--danger);border-color:var(--danger);" onclick="Profile.deletePet()">🗑️ Eliminar esta mascota</button>
+        <button class="btn-outline btn-full" onclick="openPetSelector()">${Icon.get('paw',17)} Cambiar de mascota</button>
+        <button class="btn-outline btn-full" onclick="addNewPet()">${Icon.get('plus',17)} Agregar otra mascota</button>
+        <button class="btn-outline btn-full" style="color:var(--danger);border-color:var(--danger);" onclick="Profile.deletePet()">${Icon.get('trash',17)} Eliminar esta mascota</button>
       </div>
     `;
 
@@ -199,7 +199,7 @@ const Profile = {
   },
 
   async showWeightChart() {
-    openModal('📈 Historial de Peso', `
+    openModal('Historial de Peso', `
       <div style="text-align:center;padding:20px;color:var(--text2);">Cargando historial...</div>
     `);
     try {
@@ -209,7 +209,7 @@ const Profile = {
       if (snap.empty) {
         document.getElementById('modalBody').innerHTML = `
           <div class="chart-empty">
-            <div class="empty-icon">⚖️</div>
+            <div class="empty-icon">${Icon.get('scale',34)}</div>
             <p>Sin registros de peso.</p>
             <p style="margin-top:6px;font-size:0.82rem;">Usa el botón "Registrar" para empezar a llevar el historial.</p>
           </div>`;
@@ -408,7 +408,7 @@ const Profile = {
     const hasPrevious = window._previousPetId;
     return `
       <div style="text-align:center;margin:28px 0 20px;">
-        <div style="font-size:3.5rem;display:block;">🐾</div>
+        <div class="create-pet-ic">${Icon.badge('paw','primary',34)}</div>
         <h2 style="margin-top:12px;font-size:1.3rem;font-weight:800;">${hasPrevious ? 'Nueva mascota' : '¡Bienvenido a PupCare!'}</h2>
         <p style="color:var(--text2);margin-top:6px;font-size:0.88rem;line-height:1.5;">
           Registra los datos de ${hasPrevious ? 'tu nueva mascota' : 'tu mascota para comenzar'}
@@ -418,7 +418,7 @@ const Profile = {
         <h3 style="font-size:1rem;font-weight:700;margin-bottom:16px;">Datos de la mascota</h3>
         ${this.formHTML()}
         <button class="btn-primary btn-full" onclick="Profile.saveNew()" style="margin-top:8px;">
-          Crear Perfil 🐾
+          Crear perfil
         </button>
         ${hasPrevious ? `
         <button class="btn-outline btn-full" onclick="Profile.cancelNewPet()" style="margin-top:10px;">
@@ -467,8 +467,8 @@ const Profile = {
         <div class="field">
           <label>Sexo</label>
           <select id="pSex">
-            <option value="Macho"  ${(pet.sex||'Macho')==='Macho'  ?'selected':''}>🐾 Macho</option>
-            <option value="Hembra" ${pet.sex==='Hembra'?'selected':''}>🐾 Hembra</option>
+            <option value="Macho"  ${(pet.sex||'Macho')==='Macho'  ?'selected':''}>Macho</option>
+            <option value="Hembra" ${pet.sex==='Hembra'?'selected':''}>Hembra</option>
           </select>
         </div>
       </div>
@@ -535,7 +535,7 @@ const Profile = {
       this.updateHeader();
       updatePetTitle(this.data.name);
       window._previousPetId = null; // limpiar respaldo
-      showToast(`✅ ¡Perfil de ${name} creado!`,'success');
+      showToast(`¡Perfil de ${name} creado!`,'success');
       await navigate('inicio');
     } catch(e) {
       console.error(e); showToast('Error al crear perfil','error');
@@ -581,7 +581,7 @@ const Profile = {
       this.updateHeader();
       updatePetTitle(this.data.name);
       closeModal();
-      showToast('✅ Perfil actualizado','success');
+      showToast('Perfil actualizado','success');
       await this.render();
     } catch(e) { showToast('Error al guardar','error'); }
     finally { showLoading(false); }
@@ -626,7 +626,7 @@ const Profile = {
       await petRef().update({ currentWeight: val, weightUnit: unit });
       this.data = { ...this.data, currentWeight: val, weightUnit: unit };
       closeModal();
-      showToast(`✅ Peso registrado: ${val} ${unit}`,'success');
+      showToast(`Peso registrado: ${val} ${unit}`,'success');
       await this.render();
     } catch(e) { showToast('Error al registrar','error'); }
     finally { showLoading(false); }
@@ -671,7 +671,7 @@ const Profile = {
     return `
       <div class="adult-weight">
         <div class="adult-weight-head">
-          <span class="adult-weight-icon">🔮</span>
+          <span class="adult-weight-icon">${Icon.get('sparkles',16)}</span>
           <span class="adult-weight-title">Peso adulto estimado</span>
         </div>
         <div class="adult-weight-range">${min} – ${max} ${unit}</div>
@@ -704,7 +704,7 @@ const Profile = {
         <label>Fecha</label>
         <input type="date" id="hDate" value="${today()}">
       </div>
-      <p class="field-hint">💡 La altura se mide desde el suelo hasta la cruz (el punto más alto de los hombros).</p>
+      <p class="field-hint">${Icon.get('bulb',14)} La altura se mide desde el suelo hasta la cruz (el punto más alto de los hombros).</p>
       <button class="btn-primary btn-full" onclick="Profile.saveHeight()" style="margin-bottom:16px;">${Icon.get('check',17)} Registrar
       </button>
     `);
@@ -725,14 +725,14 @@ const Profile = {
       this.data = { ...this.data, currentHeight: val, heightUnit: unit };
       if (typeof invalidateCache === 'function') invalidateCache('heightHistory');
       closeModal();
-      showToast(`✅ Altura registrada: ${val} ${unit}`,'success');
+      showToast(`Altura registrada: ${val} ${unit}`,'success');
       await this.render();
     } catch(e) { showToast('Error al registrar','error'); }
     finally { showLoading(false); }
   },
 
   async showHeightChart() {
-    openModal('📈 Historial de Altura', `
+    openModal('Historial de Altura', `
       <div style="text-align:center;padding:20px;color:var(--text2);">Cargando historial...</div>
     `);
     try {
@@ -742,7 +742,7 @@ const Profile = {
       if (snap.empty) {
         document.getElementById('modalBody').innerHTML = `
           <div class="chart-empty">
-            <div class="empty-icon">📏</div>
+            <div class="empty-icon">${Icon.get('ruler',34)}</div>
             <p>Sin registros de altura.</p>
             <p style="margin-top:6px;font-size:0.82rem;">Usa el botón "Registrar" para empezar a llevar el historial.</p>
           </div>`;
@@ -830,7 +830,7 @@ const Profile = {
 
     // 2) Subir el recorte
     showLoading(true);
-    showToast('⏳ Subiendo foto...','info',8000);
+    showToast('Subiendo foto...','info',8000);
     try {
       const url = await uploadToCloudinary(toUpload);
       await petRef().update({ photoUrl: url });
@@ -839,7 +839,7 @@ const Profile = {
       if (el) { el.src = url; el.classList.add('profile-photo-clickable'); }
       updateHeaderPhoto(url);
       this.updateHeader();
-      showToast('✅ Foto actualizada','success');
+      showToast('Foto actualizada','success');
     } catch(e) { showToast('Error al subir la foto','error'); console.error(e); }
     finally { showLoading(false); }
   },

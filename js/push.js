@@ -84,12 +84,12 @@ const Push = {
       // 5. Escuchar notificaciones con la app ABIERTA (foreground)
       this._messaging.onMessage((payload) => {
         const n = payload.notification || {};
-        showToast(`🔔 ${n.title || 'PupCare'}${n.body ? ' — ' + n.body : ''}`, 'info', 6000);
+        showToast(`${n.title || 'PupCare'}${n.body ? ' — ' + n.body : ''}`, 'info', 6000);
         haptic(20);
       });
 
       showLoading(false);
-      showToast('🔔 Notificaciones activadas', 'success');
+      showToast('Notificaciones activadas', 'success');
       return true;
 
     } catch (e) {
@@ -137,6 +137,6 @@ const Push = {
   // Actualizar el texto de la fila en Configuración
   refreshRow() {
     const el = document.getElementById('pushStatusValue');
-    if (el) el.textContent = this.enabled() ? 'Activadas ✅' : 'Desactivadas';
+    if (el) el.textContent = this.enabled() ? 'Activadas' : 'Desactivadas';
   },
 };

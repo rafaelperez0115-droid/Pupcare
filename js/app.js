@@ -81,7 +81,7 @@ function setupPullToRefresh() {
 
   const indicator = document.createElement('div');
   indicator.id = 'pullIndicator';
-  indicator.innerHTML = '<div class="pull-spinner">🐾</div>';
+  indicator.innerHTML = '<div class="pull-spinner">' + Icon.get('paw',22) + '</div>';
   document.body.appendChild(indicator);
 
   document.addEventListener('touchstart', (e) => {
@@ -114,7 +114,7 @@ function setupPullToRefresh() {
       // Recargar vista actual
       if (typeof clearQueryCache === 'function') clearQueryCache();
       await navigate(currentView);
-      showToast('✅ Actualizado', 'success', 1500);
+      showToast('Actualizado', 'success', 1500);
     }
     indicator.classList.remove('refreshing');
     indicator.style.transform = 'translateY(0) translateX(-50%)';
@@ -189,7 +189,7 @@ async function resetPassword() {
   showLoading(true);
   try {
     await auth.sendPasswordResetEmail(email);
-    showToast('📧 Correo enviado','success'); showLogin();
+    showToast('Correo enviado','success'); showLogin();
   } catch(e) { showToast(getAuthError(e.code),'error'); }
   finally { showLoading(false); }
 }
@@ -332,7 +332,7 @@ async function initApp() {
 
 async function navigate(view) {
   if (!PET_ID && view !== 'perfil' && view !== 'inicio') {
-    showToast('Primero configura el perfil de tu mascota 🐾','info');
+    showToast('Primero configura el perfil de tu mascota','info');
     view = 'perfil';
   }
 
@@ -645,7 +645,7 @@ async function switchPet(petId) {
     closePetSelector();
     document.getElementById('petSelectorPanel').style.display = 'none';
 
-    showToast(`🐾 Ahora viendo a ${Profile.data.name}`, 'success');
+    showToast(`Ahora viendo a ${Profile.data.name}`, 'success');
 
     // Recargar la vista actual con los datos de la nueva mascota
     await navigate('inicio');
@@ -687,7 +687,7 @@ function setupOfflineDetection() {
     banner.style.display = offline ? 'flex' : 'none';
     document.body.classList.toggle('is-offline', offline);
     if (!offline && banner._wasOffline) {
-      showToast('✅ Conexión restaurada', 'success');
+      showToast('Conexión restaurada', 'success');
     }
     banner._wasOffline = offline;
   }
@@ -721,17 +721,17 @@ async function toggleNotifications() {
   if (current) {
     localStorage.setItem('pupcare_notifications', 'disabled');
     updateNotifUI(false);
-    showToast('🔕 Notificaciones desactivadas', 'info');
+    showToast('Notificaciones desactivadas', 'info');
   } else {
     const perm = await Notification.requestPermission();
     if (perm === 'granted') {
       localStorage.setItem('pupcare_notifications', 'enabled');
       localStorage.removeItem('pupcare_lastNotifCheck');
       updateNotifUI(true);
-      showToast('🔔 Notificaciones activadas', 'success');
+      showToast('Notificaciones activadas', 'success');
       await checkTaskNotifications();
     } else {
-      showToast('❌ Permiso denegado — actívalo en Configuración del navegador', 'error');
+      showToast('Permiso denegado — actívalo en Configuración del navegador', 'error');
     }
   }
 }
@@ -774,15 +774,15 @@ async function checkTaskNotifications() {
     if (total === 0) { localStorage.setItem('pupcare_lastNotifCheck', todayStr); return; }
 
     let body = '';
-    if (overdue.length)    body += `⚠️ Vencidas: ${overdue.join(', ')}. `;
-    if (dueToday.length)   body += `📅 Hoy: ${dueToday.join(', ')}. `;
-    if (dueTomorrow.length) body += `⏰ Mañana: ${dueTomorrow.join(', ')}.`;
+    if (overdue.length)    body += `Vencidas: ${overdue.join(', ')}. `;
+    if (dueToday.length)   body += `Hoy: ${dueToday.join(', ')}. `;
+    if (dueTomorrow.length) body += `Mañana: ${dueTomorrow.join(', ')}.`;
 
     // Mostrar notificación via Service Worker si está disponible
     if ('serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg && reg.showNotification) {
-        await reg.showNotification(`PupCare 🐾 — ${total} tarea${total>1?'s':''} pendiente${total>1?'s':''}`, {
+        await reg.showNotification(`PupCare — ${total} tarea${total>1?'s':''} pendiente${total>1?'s':''}`, {
           body:    body.trim(),
           icon:    'assets/icons/icon-192.png',
           badge:   'assets/icons/paw.svg',
@@ -795,7 +795,7 @@ async function checkTaskNotifications() {
       }
     }
     // Fallback: notificación nativa del navegador
-    new Notification(`PupCare 🐾 — ${total} tarea${total>1?'s':''} pendiente${total>1?'s':''}`, {
+    new Notification(`PupCare — ${total} tarea${total>1?'s':''} pendiente${total>1?'s':''}`, {
       body: body.trim(),
       icon: 'assets/icons/icon-192.png',
     });
@@ -886,7 +886,13 @@ function closeConfirm() {
 function showToast(msg, type='info', duration=3200) {
   const c=document.getElementById('toastContainer');
   const t=document.createElement('div');
-  t.className=`toast ${type}`; t.textContent=msg;
+  t.className=`toast ${type}`;
+  // Ícono SVG según el tipo. Si el texto empieza con un emoji (de pantallas aún no migradas), se quita.
+  const limpio = String(msg).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '');
+  const ic = (typeof Icon !== 'undefined')
+    ? Icon.get(type === 'success' ? 'check' : type === 'error' ? 'alert' : 'info', 17, 'toast-ic') : '';
+  t.innerHTML = ic + '<span></span>';
+  t.lastChild.textContent = limpio;
   c.appendChild(t); setTimeout(()=>t.remove(), duration);
   // Feedback háptico sutil según el tipo
   if (type === 'success') haptic(15);
@@ -1234,13 +1240,13 @@ function checkTermsGate() {
   gate.className = 'terms-gate';
   gate.innerHTML = `
     <div class="terms-card">
-      <div class="terms-icon">📜</div>
+      <div class="terms-icon">${Icon.badge('note','primary',26)}</div>
       <h3 class="terms-title">Antes de empezar</h3>
       <p class="terms-text">Para usar PupCare necesitamos que conozcas y aceptes lo esencial:</p>
       <ul class="terms-list">
-        <li>🔒 <strong>Tus datos son tuyos</strong> — solo tú puedes ver la información de tus mascotas. No vendemos datos ni mostramos publicidad.</li>
-        <li>🧠 Los análisis con <strong>IA son orientativos</strong> y no sustituyen a un veterinario profesional.</li>
-        <li>💜 PupCare es <strong>gratuito hoy</strong>. En el futuro podría existir una suscripción <strong>opcional</strong> para funciones avanzadas — nunca se cobrará nada sin tu acción explícita.</li>
+        <li><span class="terms-li-ic">${Icon.get('lock',17)}</span><span><strong>Tus datos son tuyos</strong> — solo tú puedes ver la información de tus mascotas. No vendemos datos ni mostramos publicidad.</span></li>
+        <li><span class="terms-li-ic">${Icon.get('sparkles',17)}</span><span>Los análisis con <strong>IA son orientativos</strong> y no sustituyen a un veterinario profesional.</span></li>
+        <li><span class="terms-li-ic">${Icon.get('heart',17)}</span><span>PupCare es <strong>gratuito hoy</strong>. En el futuro podría existir una suscripción <strong>opcional</strong> para funciones avanzadas — nunca se cobrará nada sin tu acción explícita.</span></li>
       </ul>
       <button class="btn-outline btn-full terms-read" onclick="window.open('legal.html','_blank')">
         Leer los términos y la privacidad completos
@@ -1273,7 +1279,7 @@ async function acceptTerms() {
     setTimeout(() => gate.remove(), 250);
   }
   if (typeof haptic === 'function') haptic(10);
-  showToast('¡Bienvenido a PupCare! 🐾', 'success');
+  showToast('¡Bienvenido a PupCare!', 'success');
 }
 
 

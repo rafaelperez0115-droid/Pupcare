@@ -8,7 +8,7 @@ const Permissions = {
 
   async open() {
     if (typeof closeSettings === 'function') closeSettings();
-    openModal('🔐 Privacidad y permisos', '<div style="text-align:center;padding:20px;color:var(--text2);">Consultando estados...</div>');
+    openModal('Privacidad y permisos', '<div style="text-align:center;padding:20px;color:var(--text2);">Consultando estados...</div>');
 
     const [geo, notif] = await Promise.all([
       this.query('geolocation'),
@@ -28,7 +28,7 @@ const Permissions = {
       <!-- Ubicación -->
       <div class="perm-item">
         <div class="perm-head">
-          <span class="perm-icon">📍</span>
+          <span class="perm-icon">${Icon.badge('pin','info',18)}</span>
           <div class="perm-info">
             <div class="perm-name">Ubicación</div>
             <div class="perm-use">Solo para el clima local del panel de inicio. Nunca se guarda ni se envía a nuestros servidores.</div>
@@ -45,7 +45,7 @@ const Permissions = {
       <!-- Notificaciones -->
       <div class="perm-item">
         <div class="perm-head">
-          <span class="perm-icon">🔔</span>
+          <span class="perm-icon">${Icon.badge('bell','warning',18)}</span>
           <div class="perm-info">
             <div class="perm-name">Notificaciones</div>
             <div class="perm-use">Recordatorios de vacunas, desparasitación y tareas. Un aviso al día como máximo.</div>
@@ -62,34 +62,34 @@ const Permissions = {
       <!-- Cámara y fotos -->
       <div class="perm-item">
         <div class="perm-head">
-          <span class="perm-icon">📷</span>
+          <span class="perm-icon">${Icon.badge('camera','primary',18)}</span>
           <div class="perm-info">
             <div class="perm-name">Cámara y galería</div>
             <div class="perm-use">PupCare <strong>no tiene acceso directo</strong>. Al subir una foto o escanear, Android abre su propia cámara o galería y solo recibimos la imagen que tú eliges.</div>
           </div>
-          <span class="perm-badge perm-ok">Sin acceso ✅</span>
+          <span class="perm-badge perm-ok">${Icon.get('check',12)} Sin acceso</span>
         </div>
       </div>
 
       <!-- Almacenamiento -->
       <div class="perm-item">
         <div class="perm-head">
-          <span class="perm-icon">💾</span>
+          <span class="perm-icon">${Icon.badge('box','success',18)}</span>
           <div class="perm-info">
             <div class="perm-name">Almacenamiento</div>
             <div class="perm-use">Solo el espacio propio de la app (datos sin conexión y caché para abrir rápido). <strong>No podemos leer tus archivos.</strong></div>
           </div>
-          <span class="perm-badge perm-ok">Aislado ✅</span>
+          <span class="perm-badge perm-ok">${Icon.get('check',12)} Aislado</span>
         </div>
         <button class="btn-outline btn-sm perm-clear" onclick="Permissions.clearCache()">
-          🧹 Borrar caché local de este dispositivo
+          ${Icon.get('trash',15)} Borrar caché local de este dispositivo
         </button>
       </div>
 
       <!-- Cómo revocar a nivel de sistema -->
       <div class="perm-footer">
         <strong>¿Quieres revocar un permiso por completo?</strong><br>
-        Los permisos los custodia el navegador: abre <strong>Chrome → ⚙️ Configuración →
+        Los permisos los custodia el navegador: abre <strong>Chrome → Configuración →
         Configuración de sitios</strong>, busca <em>rafaelperez0115-droid.github.io</em> y
         ajústalos ahí. La app respetará el cambio de inmediato.
       </div>
@@ -116,7 +116,7 @@ const Permissions = {
   toggleLocation(usar) {
     if (usar) {
       localStorage.removeItem('pupcare_weather_off');
-      showToast('📍 Clima activado — toca el panel del inicio para cargarlo', 'success');
+      showToast('Clima activado — toca el panel del inicio para cargarlo', 'success');
     } else {
       localStorage.setItem('pupcare_weather_off', '1');
       localStorage.removeItem('pupcare_weather');   // borrar el último clima guardado
@@ -143,7 +143,7 @@ const Permissions = {
           const keys = await caches.keys();
           await Promise.all(keys.map(k => caches.delete(k)));
           localStorage.removeItem('pupcare_weather');
-          showToast('🧹 Caché borrada — recargando...', 'success');
+          showToast('Caché borrada — recargando...', 'success');
           setTimeout(() => location.reload(), 900);
         } catch (e) {
           showToast('No se pudo borrar la caché', 'error');

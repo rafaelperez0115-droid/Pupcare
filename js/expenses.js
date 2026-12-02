@@ -6,19 +6,19 @@
 
 const Expenses = {
   CATEGORIES: {
-    'Veterinario':  '🏥',
-    'Comida':       '🍖',
-    'Medicamentos': '💊',
-    'Cuidados':     '🛁',
-    'Accesorios':   '🦴',
-    'Otro':         '📦',
+    'Veterinario':  'hospital',
+    'Comida':       'bowl',
+    'Medicamentos': 'pill',
+    'Cuidados':     'droplet',
+    'Accesorios':   'bone',
+    'Otro':         'box',
   },
 
   CURRENCY: 'RD$',
 
   // ── Abrir el panel de gastos ──
   async open() {
-    openModal('💰 Gastos', '<div style="text-align:center;padding:20px;color:var(--text2);">Cargando...</div>');
+    openModal('Gastos', '<div style="text-align:center;padding:20px;color:var(--text2);">Cargando...</div>');
 
     try {
       const snap = await subRef('expenses').orderBy('date', 'desc').limit(100).get();
@@ -69,7 +69,7 @@ const Expenses = {
             ${cats.map(([cat, amt]) => `
               <div class="exp-cat">
                 <div class="exp-cat-head">
-                  <span>${this.CATEGORIES[cat] || '📦'} ${sanitize(cat)}</span>
+                  <span>${Icon.get(this.CATEGORIES[cat] || 'box',15)} ${sanitize(cat)}</span>
                   <strong>${this.fmt(amt)}</strong>
                 </div>
                 <div class="exp-cat-bar">
@@ -94,10 +94,10 @@ const Expenses = {
   },
 
   row(e) {
-    const icon = this.CATEGORIES[e.category] || '📦';
+    const icon = this.CATEGORIES[e.category] || 'box';
     return `
       <div class="exp-row">
-        <span class="exp-row-icon">${icon}</span>
+        <span class="exp-row-icon">${Icon.badge(icon,'primary',18)}</span>
         <div class="exp-row-info">
           <div class="exp-row-cat">${sanitize(e.category || 'Otro')}</div>
           <div class="exp-row-sub">
@@ -154,7 +154,7 @@ const Expenses = {
         createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       });
       if (typeof invalidateCache === 'function') invalidateCache('expenses');
-      showToast('✅ Gasto registrado', 'success');
+      showToast('Gasto registrado', 'success');
       await this.open();   // volver al panel actualizado
     } catch (e) {
       showToast('Error al guardar', 'error');

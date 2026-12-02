@@ -15,7 +15,7 @@ const ExportData = {
   async export() {
     if (!currentUser) { showToast('Inicia sesión primero', 'error'); return; }
     showLoading(true);
-    showToast('💾 Preparando tu respaldo...', 'info');
+    showToast('Preparando tu respaldo...', 'info');
 
     try {
       const backup = {
@@ -79,7 +79,7 @@ const ExportData = {
       showLoading(false);
       const nMascotas = backup.mascotas.length;
       showToast(
-        `✅ Respaldo descargado: ${nMascotas} mascota${nMascotas !== 1 ? 's' : ''}, ${totalRegistros} registros`,
+        `Respaldo descargado: ${nMascotas} mascota${nMascotas !== 1 ? 's' : ''}, ${totalRegistros} registros`,
         'success'
       );
       haptic(15);

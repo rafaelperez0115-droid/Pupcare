@@ -34,7 +34,7 @@ const InstallGuide = {
     window.addEventListener('appinstalled', () => {
       localStorage.setItem(this.DISMISS_KEY, String(Date.now()));
       this.removeBanner();
-      showToast('📲 ¡PupCare instalada!', 'success');
+      showToast('¡PupCare instalada!', 'success');
     });
     this.maybeShowBanner();
   },
@@ -58,7 +58,7 @@ const InstallGuide = {
     banner.id = 'installBanner';
     banner.className = 'install-banner';
     banner.innerHTML = `
-      <span class="install-banner-icon">📲</span>
+      <span class="install-banner-icon">${Icon.badge('smartphone','primary',20)}</span>
       <div class="install-banner-info">
         <div class="install-banner-title">Instala PupCare en tu inicio</div>
         <div class="install-banner-sub">${this.isIOS()
@@ -88,7 +88,7 @@ const InstallGuide = {
 
   // Instrucciones paso a paso para iPhone/iPad
   showIOSGuide() {
-    openModal('📲 Instalar PupCare', `
+    openModal('Instalar PupCare', `
       <div class="ios-guide">
         <p class="ios-guide-intro">
           En iPhone y iPad, las <strong>notificaciones solo funcionan si la app
@@ -105,7 +105,7 @@ const InstallGuide = {
           <span class="ios-step-num">2</span>
           <div class="ios-step-text">
             Toca el botón <strong>Compartir</strong>
-            <span class="ios-share-icon">⎋</span>
+            <span class="ios-share-icon">${Icon.get('shareUp',18)}</span>
             <span class="ios-step-note">(el cuadrado con la flecha hacia arriba, abajo en el centro)</span>
           </div>
         </div>
@@ -118,12 +118,12 @@ const InstallGuide = {
         <div class="ios-step">
           <span class="ios-step-num">4</span>
           <div class="ios-step-text">
-            Toca <strong>"Agregar"</strong> arriba a la derecha. ¡Listo! 🎉
+            Toca <strong>"Agregar"</strong> arriba a la derecha. ¡Listo!
           </div>
         </div>
         <p class="ios-guide-after">
           Luego abre PupCare <strong>desde el ícono nuevo</strong> de tu pantalla
-          de inicio y activa los avisos en Configuración ⚙️.
+          de inicio y activa los avisos en Configuración.
         </p>
         <button class="btn-primary btn-full" onclick="closeModal()" style="margin-bottom:16px;">
           Entendido

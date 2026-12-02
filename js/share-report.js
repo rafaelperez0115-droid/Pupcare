@@ -58,7 +58,7 @@ const ShareReport = {
     a.download = `pupcare-${pet.toLowerCase()}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast('📥 Imagen descargada — súbela a tus redes', 'success');
+    showToast('Imagen descargada — súbela a tus redes', 'success');
   },
 
   // ── Construir la imagen en canvas ──
@@ -80,8 +80,8 @@ const ShareReport = {
 
     // Halo decorativo
     const halo = ctx.createRadialGradient(this.W/2, 760, 60, this.W/2, 760, 460);
-    halo.addColorStop(0, 'rgba(108,99,255,0.28)');
-    halo.addColorStop(1, 'rgba(108,99,255,0)');
+    halo.addColorStop(0, 'rgba(139,92,246,0.28)');
+    halo.addColorStop(1, 'rgba(139,92,246,0)');
     ctx.fillStyle = halo;
     ctx.fillRect(0, 300, this.W, 900);
 
@@ -89,7 +89,7 @@ const ShareReport = {
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.font = '600 34px system-ui, -apple-system, sans-serif';
-    ctx.fillText('🐾  P U P C A R E', this.W/2, 130);
+    Icon.drawWithText(ctx, 'paw', 'P U P C A R E', this.W/2, 130, 38, 'rgba(255,255,255,0.55)', 14);
 
     // ── Foto de la mascota (círculo) ──
     const photo = await this.loadImage(pet.photoUrl);
@@ -113,8 +113,7 @@ const ShareReport = {
       ctx.arc(cx, cy, r, 0, Math.PI*2);
       ctx.fillStyle = 'rgba(255,255,255,0.06)';
       ctx.fill();
-      ctx.font = '150px system-ui';
-      ctx.fillText('🐕', cx, cy + 52);
+      Icon.draw(ctx, 'paw', cx, cy, 150, 'rgba(255,255,255,0.35)', 1.3);
     }
 
     // ── Nombre y datos ──

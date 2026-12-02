@@ -39,7 +39,7 @@ const Icon = {
     image:     '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/>',
     user:      '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.8 3.6-5.8 7-5.8s6.2 2 7 5.8"/>',
     users:     '<circle cx="9" cy="9" r="3"/><path d="M3.5 19c.6-3.2 2.8-4.8 5.5-4.8s4.9 1.6 5.5 4.8"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.5 14.4c2.4 0 4 1.3 4.5 4"/>',
-    paw:       '<ellipse cx="12" cy="15.5" rx="4.6" ry="3.8"/><ellipse cx="6" cy="10.5" rx="1.9" ry="2.5"/><ellipse cx="10" cy="6.5" rx="1.9" ry="2.5"/><ellipse cx="14" cy="6.5" rx="1.9" ry="2.5"/><ellipse cx="18" cy="10.5" rx="1.9" ry="2.5"/>',
+    paw:       '<ellipse cx="12" cy="15.5" rx="4.6" ry="3.8"/><ellipse cx="5.7" cy="10.8" rx="1.8" ry="2.4"/><ellipse cx="9.4" cy="6.6" rx="1.8" ry="2.4"/><ellipse cx="14.6" cy="6.6" rx="1.8" ry="2.4"/><ellipse cx="18.3" cy="10.8" rx="1.8" ry="2.4"/>',
 
     // ── Salud y cuidado ──
     syringe:   '<path d="M16 3.5l4.5 4.5"/><path d="M14 6l4 4"/><path d="M13.5 6.5l4 4-8.5 8.5-4-4z"/><path d="M5 19l-2 2"/><path d="M11 9l2 2M9 11l2 2"/>',
@@ -94,6 +94,44 @@ const Icon = {
     sun:       '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
     moon:      '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
     pin:       '<path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0C5.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/>',
+
+    // ── Clima ──
+    cloud:         '<path d="M7.5 18.5a4.3 4.3 0 0 1-.5-8.57 5.7 5.7 0 0 1 10.9-1.1A4.8 4.8 0 0 1 17 18.5z"/>',
+    cloudSun:      '<path d="M8.5 3.3v1.3M2.9 9.3h1.3M4.5 5.3l.9.9M12.5 5.3l-.9.9"/><path d="M6.3 11.2a3.7 3.7 0 1 1 6.2-3.4"/><path d="M9.4 19.5h8.2a3.6 3.6 0 0 0 .3-7.2 4.9 4.9 0 0 0-9.3 1.1 3.1 3.1 0 0 0 .8 6.1z"/>',
+    cloudRain:     '<path d="M7.5 15.2a4.2 4.2 0 0 1-.5-8.4 5.6 5.6 0 0 1 10.8-1A4.7 4.7 0 0 1 17 15.2z"/><path d="M8.5 18l-1 2.2M12.5 18l-1 2.2M16.5 18l-1 2.2"/>',
+    cloudSnow:     '<path d="M7.5 15.2a4.2 4.2 0 0 1-.5-8.4 5.6 5.6 0 0 1 10.8-1A4.7 4.7 0 0 1 17 15.2z"/><path d="M8.5 18.5v.01M12 20.5v.01M15.5 18.5v.01M12 17.5v.01"/>',
+    cloudLightning:'<path d="M7.5 15.2a4.2 4.2 0 0 1-.5-8.4 5.6 5.6 0 0 1 10.8-1A4.7 4.7 0 0 1 17 15.2z"/><path d="m12.8 13.6-2.4 3.6h3.2l-2.2 3.8"/>',
+    fog:           '<path d="M8 6.5h8M4.5 10h15M6.5 13.5h11M9 17h6"/>',
+
+    // ── Cuidado y datos ──
+    brush:     '<rect x="4" y="3.5" width="16" height="8.5" rx="2.6"/><path d="M8 6.6v.01M12 6.6v.01M16 6.6v.01M8 9.4v.01M12 9.4v.01M16 9.4v.01"/><path d="M10.5 12v7.2a1.5 1.5 0 0 0 3 0V12"/>',
+    ear:       '<path d="M7 9.5a5 5 0 0 1 10 0c0 2.6-1.6 3.4-2.6 4.8-1 1.4-.8 3.5-2.9 3.5a2.7 2.7 0 0 1-2.7-2.6"/><path d="M10 9.5a2 2 0 0 1 4 0c0 1.1-.9 1.5-1.6 2.3"/>',
+    tooth:     '<path d="M8.2 4.5c-2.3 0-3.7 1.7-3.7 4 0 2.1.9 3.4 1.3 5.3.4 2 .6 5.7 2.2 5.7 1.4 0 1.2-3.7 2.3-3.7h1.4c1.1 0 .9 3.7 2.3 3.7 1.6 0 1.8-3.7 2.2-5.7.4-1.9 1.3-3.2 1.3-5.3 0-2.3-1.4-4-3.7-4-1.5 0-2.1.8-3.8.8s-2.3-.8-3.8-.8z"/>',
+    trophy:    '<path d="M8 4.5h8v5a4 4 0 0 1-8 0z"/><path d="M8 6.5H5v1.2a3 3 0 0 0 3 3M16 6.5h3v1.2a3 3 0 0 1-3 3"/><path d="M12 13.5V17M9.5 20.5v-3.5h5v3.5M8 20.5h8"/>',
+    clipboard: '<rect x="5.5" y="4.5" width="13" height="16" rx="2.5"/><path d="M9 4.5v-1h6v1"/><path d="M9 10h6M9 13.5h6M9 17h3.5"/>',
+
+    // ── Estados de ánimo (caritas) ──
+    moodHappy:    '<circle cx="12" cy="12" r="8.5"/><path d="M9 10.2v.01M15 10.2v.01"/><path d="M8.2 13.4h7.6a3.8 3.8 0 0 1-7.6 0z"/>',
+    moodCalm:     '<circle cx="12" cy="12" r="8.5"/><path d="M9 10.2v.01M15 10.2v.01"/><path d="M8.8 14c.9 1.3 2 1.9 3.2 1.9s2.3-.6 3.2-1.9"/>',
+    moodPlayful:  '<circle cx="12" cy="12" r="8.5"/><path d="M9 10.2v.01"/><path d="M13.7 10.6c.6-.9 1.6-.9 2.2 0"/><path d="M8.5 13.6c.8 2.2 2 3 3.5 3s2.7-.8 3.5-3z"/>',
+    moodAnxious:  '<circle cx="12" cy="12" r="8.5"/><path d="M9 11v.01M15 11v.01"/><path d="M7.8 8.2l2.6.9M16.2 8.2l-2.6.9"/><path d="M9 16c.8-.7 1.4-.7 3 0s2.2.7 3 0"/>',
+    moodTired:    '<circle cx="12" cy="12" r="8.5"/><path d="M7.9 10.3c.8.9 1.9.9 2.7 0M13.4 10.3c.8.9 1.9.9 2.7 0"/><path d="M10.5 15.4h3"/>',
+    moodSick:     '<circle cx="12" cy="12" r="8.5"/><path d="m7.9 9.2 2.2 2.2M10.1 9.2 7.9 11.4M13.9 9.2l2.2 2.2M16.1 9.2l-2.2 2.2"/><path d="M9.2 16.4c.8-1.1 1.8-1.6 2.8-1.6s2 .5 2.8 1.6"/>',
+    moodAngry:    '<circle cx="12" cy="12" r="8.5"/><path d="M9 11.2v.01M15 11.2v.01"/><path d="M7.6 8.2 10.6 9.6M16.4 8.2 13.4 9.6"/><path d="M9 16c.8-1.1 1.8-1.6 3-1.6s2.2.5 3 1.6"/>',
+    moodScared:   '<circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="10.4" r=".8"/><circle cx="15" cy="10.4" r=".8"/><path d="M8 7.6c.8-.6 1.8-.6 2.6 0M13.4 7.6c.8-.6 1.8-.6 2.6 0"/><ellipse cx="12" cy="15.6" rx="1.8" ry="2.2"/>',
+
+    // ── Entrega 2: iconos del resto de la app ──
+    eye:        '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    ban:        '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
+    mail:       '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.8 7.5 5.7 7.5-5.7"/>',
+    smartphone: '<rect x="7" y="3" width="10" height="18" rx="2.6"/><path d="M11 17.5h2"/>',
+    wifiOff:    '<path d="M3.5 3.5l17 17"/><path d="M9 16.3a4.2 4.2 0 0 1 6 0"/><path d="M5.4 12.4a9 9 0 0 1 3.4-2.1M13.4 9.7a9 9 0 0 1 5.2 2.7"/><path d="M12 19.6v.01"/>',
+    play:       '<circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.8v6.4l5.2-3.2z"/>',
+    refresh:    '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1"/><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.8 3.8v3.4h-3.4M6.2 20.2v-3.4h3.4"/>',
+    logout:     '<path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10"/><path d="m14.5 8 4 4-4 4M18.5 12h-9"/>',
+    type:       '<path d="M3.5 18 8.5 6l5 12M5.6 13.5h5.8"/><circle cx="17.2" cy="14.8" r="2.6"/><path d="M19.8 12.2V18"/>',
+    box:        '<path d="M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="m3.5 7.5 8.5 4 8.5-4M12 11.5v9"/>',
+    shareUp:    '<path d="M12 14.5V3.5M8.5 7 12 3.5 15.5 7"/><path d="M8 10.5H6.5A1.5 1.5 0 0 0 5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7a1.5 1.5 0 0 0-1.5-1.5H16"/>',
   },
 
   // SVG inline listo para insertar en HTML. Hereda el color del texto.
@@ -114,6 +152,48 @@ const Icon = {
   },
 
   names() { return Object.keys(this.paths); },
+
+  // Dibuja un icono en un canvas (tarjetas para compartir, reportes).
+  // (cx, cy) = centro del icono; size en píxeles.
+  draw(ctx, name, cx, cy, size, color, lineWidth) {
+    const body = this.paths[name];
+    if (!ctx || !body) return;
+    const k = size / 24;
+    ctx.save();
+    ctx.translate(cx - size / 2, cy - size / 2);
+    ctx.scale(k, k);
+    ctx.strokeStyle = color || '#fff';
+    ctx.lineWidth = lineWidth || 1.8;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const re = /<(path|circle|rect|ellipse)\b([^>]*?)\/?>/g;
+    let m;
+    while ((m = re.exec(body))) {
+      const a = {};
+      m[2].replace(/([a-z-]+)="([^"]*)"/g, (_, key, val) => { a[key] = val; return ''; });
+      const n = (key) => parseFloat(a[key] || 0);
+      if (m[1] === 'path') { ctx.stroke(new Path2D(a.d)); continue; }
+      ctx.beginPath();
+      if (m[1] === 'circle') ctx.arc(n('cx'), n('cy'), n('r'), 0, Math.PI * 2);
+      else if (m[1] === 'ellipse') ctx.ellipse(n('cx'), n('cy'), n('rx'), n('ry'), 0, 0, Math.PI * 2);
+      else if (ctx.roundRect && a.rx) ctx.roundRect(n('x'), n('y'), n('width'), n('height'), n('rx'));
+      else ctx.rect(n('x'), n('y'), n('width'), n('height'));
+      ctx.stroke();
+    }
+    ctx.restore();
+  },
+
+  // Icono + texto centrados como un solo bloque (usa la fuente y el color ya puestos en ctx).
+  drawWithText(ctx, name, text, cx, baseY, iconSize, color, gap) {
+    const g = gap == null ? 14 : gap;
+    const prev = ctx.textAlign;
+    const total = iconSize + g + ctx.measureText(text).width;
+    const x0 = cx - total / 2;
+    this.draw(ctx, name, x0 + iconSize / 2, baseY - iconSize * 0.36, iconSize, color);
+    ctx.textAlign = 'left';
+    ctx.fillText(text, x0 + iconSize + g, baseY);
+    ctx.textAlign = prev;
+  },
 };
 
 // Estado vacío consistente: icono, título, descripción y acción principal.
@@ -192,11 +272,70 @@ const Units = {
     const run = (fn) => { try { fn(); } catch (e) { console.error('Units:', e); } };
     run(() => { if (document.getElementById('miniChart') && typeof Profile !== 'undefined') Profile.loadMiniChart(); });
     run(() => { if (document.getElementById('evolutionBody') && typeof Home !== 'undefined') Home.loadEvolution(); });
+    run(() => { if (document.getElementById('growthTimeline') && typeof GrowthAI !== 'undefined') GrowthAI.rerenderTimeline(); });
     run(() => {
       const k = document.getElementById('chartKind');
       if (!k || typeof Profile === 'undefined') return;
       if (k.dataset.kind === 'weight') Profile.renderWeightModal();
       else if (k.dataset.kind === 'height') Profile.renderHeightModal();
+    });
+  },
+};
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// ↔️ COMPARADOR ANTES / DESPUÉS
+// Dos fotos con un deslizador (arrastrar) o una al lado de la otra.
+// Las fotos se muestran COMPLETAS (object-fit: contain), sin recortar al perro.
+// Uso: Compare.html({ before:{url,label,date}, after:{url,label,date} })
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const Compare = {
+  _n: 0,
+
+  html({ before, after }) {
+    const id = 'cmp' + (++this._n);
+    const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const b = before || {}, a = after || {};
+    const bl = esc(b.label || 'Antes'), al = esc(a.label || 'Después');
+    return '<div class="cmp" id="' + id + '" data-mode="slider" style="--pos:50%">' +
+      '<div class="cmp-modes" role="group" aria-label="Modo de comparación">' +
+        '<button type="button" class="cmp-mode active" data-mode="slider" aria-pressed="true" onclick="Compare.mode(\'' + id + '\',\'slider\')">Deslizar</button>' +
+        '<button type="button" class="cmp-mode" data-mode="side" aria-pressed="false" onclick="Compare.mode(\'' + id + '\',\'side\')">Lado a lado</button>' +
+      '</div>' +
+      '<div class="cmp-stage">' +
+        '<img class="cmp-img cmp-after" src="' + esc(a.url) + '" alt="' + al + '" draggable="false">' +
+        '<div class="cmp-clip"><img class="cmp-img cmp-before" src="' + esc(b.url) + '" alt="' + bl + '" draggable="false"></div>' +
+        '<div class="cmp-handle" aria-hidden="true"><span class="cmp-grip">' + Icon.get('compare', 18) + '</span></div>' +
+        '<span class="cmp-tag cmp-tag--before">' + bl + '</span>' +
+        '<span class="cmp-tag cmp-tag--after">' + al + '</span>' +
+        '<input type="range" class="cmp-range" min="0" max="100" step="0.5" value="50" aria-label="Deslizar para comparar ' + bl + ' y ' + al + '" oninput="Compare.move(\'' + id + '\',this.value)">' +
+      '</div>' +
+      '<div class="cmp-side">' +
+        '<figure class="cmp-fig"><img src="' + esc(b.url) + '" alt="' + bl + '" draggable="false"><figcaption>' + bl + (b.date ? ' · ' + esc(b.date) : '') + '</figcaption></figure>' +
+        '<figure class="cmp-fig"><img src="' + esc(a.url) + '" alt="' + al + '" draggable="false"><figcaption>' + al + (a.date ? ' · ' + esc(a.date) : '') + '</figcaption></figure>' +
+      '</div>' +
+      '<div class="cmp-dates"><span>' + bl + (b.date ? ' · ' + esc(b.date) : '') + '</span><span>' + al + (a.date ? ' · ' + esc(a.date) : '') + '</span></div>' +
+    '</div>';
+  },
+
+  move(id, v) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const n = Math.max(0, Math.min(100, parseFloat(v)));
+    el.style.setProperty('--pos', (isNaN(n) ? 50 : n) + '%');
+  },
+
+  mode(id, m) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.dataset.mode = m === 'side' ? 'side' : 'slider';
+    this.syncModes(el);
+  },
+
+  syncModes(el) {
+    el.querySelectorAll('.cmp-mode').forEach(btn => {
+      const on = btn.dataset.mode === el.dataset.mode;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   },
 };

@@ -25,7 +25,7 @@ const AccountDelete = {
 
     if (typeof closeSettings === 'function') closeSettings();
 
-    openModal('🗑️ Eliminar mi cuenta', `
+    openModal('Eliminar mi cuenta', `
       <div class="acct-del-warn">
         <div class="acct-del-title">Esta acción es permanente e irreversible</div>
         <p class="acct-del-text">Se eliminará para siempre:</p>
@@ -37,7 +37,7 @@ const AccountDelete = {
           <li>Tu cuenta de acceso (${sanitize(currentUser.email || '')})</li>
         </ul>
         <p class="acct-del-text">
-          💡 Si quieres conservar una copia, usa antes
+          ${Icon.get('bulb',14)} Si quieres conservar una copia, usa antes
           <strong>Configuración → Exportar mis datos</strong>.
         </p>
       </div>
@@ -73,7 +73,7 @@ const AccountDelete = {
       await this._deleteAuthUser();     // puede exigir re-autenticación
       this._cleanupLocal();
       showLoading(false);
-      showToast('Tu cuenta y todos tus datos fueron eliminados. Gracias por usar PupCare 🐾', 'success', 6000);
+      showToast('Tu cuenta y todos tus datos fueron eliminados. Gracias por usar PupCare', 'success', 6000);
       // onAuthStateChanged detecta la cuenta borrada y muestra el login
     } catch (e) {
       showLoading(false);
@@ -127,7 +127,7 @@ const AccountDelete = {
 
     if (provider === 'google.com') {
       // Google: reautenticar con la ventana de Google
-      openModal('🔐 Confirma tu identidad', `
+      openModal('Confirma tu identidad', `
         <p class="acct-del-text" style="margin-bottom:16px;">
           Por seguridad, Firebase pide que confirmes tu identidad antes de
           eliminar la cuenta. Tus datos ya fueron borrados; falta eliminar el acceso.
@@ -138,7 +138,7 @@ const AccountDelete = {
       `);
     } else {
       // Correo/contraseña: pedir la contraseña
-      openModal('🔐 Confirma tu identidad', `
+      openModal('Confirma tu identidad', `
         <p class="acct-del-text" style="margin-bottom:14px;">
           Por seguridad, escribe tu contraseña para completar la eliminación.
           Tus datos ya fueron borrados; falta eliminar el acceso.
@@ -161,7 +161,7 @@ const AccountDelete = {
       await this._deleteAuthUser();
       this._cleanupLocal();
       showLoading(false);
-      showToast('Tu cuenta fue eliminada. Gracias por usar PupCare 🐾', 'success', 6000);
+      showToast('Tu cuenta fue eliminada. Gracias por usar PupCare', 'success', 6000);
     } catch (e) {
       showLoading(false);
       showToast('No se pudo confirmar la identidad', 'error');
@@ -178,7 +178,7 @@ const AccountDelete = {
       await this._deleteAuthUser();
       this._cleanupLocal();
       showLoading(false);
-      showToast('Tu cuenta fue eliminada. Gracias por usar PupCare 🐾', 'success', 6000);
+      showToast('Tu cuenta fue eliminada. Gracias por usar PupCare', 'success', 6000);
     } catch (e) {
       showLoading(false);
       showToast('Contraseña incorrecta', 'error');

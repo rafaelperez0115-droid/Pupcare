@@ -13,7 +13,7 @@ const Feedback = {
   open() {
     if (typeof closeSettings === 'function') closeSettings();
 
-    openModal('💬 Enviar sugerencia', `
+    openModal('Enviar sugerencia', `
       <p class="fb-intro">
         Tu opinión mejora PupCare. Cuéntanos qué encontraste o qué te gustaría ver.
       </p>
@@ -21,9 +21,9 @@ const Feedback = {
       <div class="field">
         <label>Tipo</label>
         <div class="fb-types">
-          <button type="button" class="fb-type selected" data-type="🐛 Problema" onclick="Feedback.pick(this)">🐛 Problema</button>
-          <button type="button" class="fb-type" data-type="💡 Sugerencia" onclick="Feedback.pick(this)">💡 Sugerencia</button>
-          <button type="button" class="fb-type" data-type="💬 Otro" onclick="Feedback.pick(this)">💬 Otro</button>
+          <button type="button" class="fb-type selected" data-type="Problema" onclick="Feedback.pick(this)">${Icon.get('bug',15)} Problema</button>
+          <button type="button" class="fb-type" data-type="Sugerencia" onclick="Feedback.pick(this)">${Icon.get('bulb',15)} Sugerencia</button>
+          <button type="button" class="fb-type" data-type="Otro" onclick="Feedback.pick(this)">${Icon.get('message',15)} Otro</button>
         </div>
       </div>
 
@@ -34,10 +34,10 @@ const Feedback = {
       </div>
 
       <button class="btn-primary btn-full" onclick="Feedback.send()" style="margin-bottom:10px;">
-        📧 Enviar por correo
+        ${Icon.get('mail',17)} Enviar por correo
       </button>
       <button class="btn-outline btn-full" onclick="Feedback.copyEmail()" style="margin-bottom:16px;">
-        📋 Copiar el correo de contacto
+        ${Icon.get('clipboard',17)} Copiar el correo de contacto
       </button>
     `);
   },
@@ -48,7 +48,7 @@ const Feedback = {
   },
 
   _selectedType() {
-    return document.querySelector('.fb-type.selected')?.dataset.type || '💬 Otro';
+    return document.querySelector('.fb-type.selected')?.dataset.type || 'Otro';
   },
 
   send() {
@@ -87,7 +87,7 @@ Información técnica (ayuda a resolver más rápido):
     }
     try {
       await navigator.clipboard.writeText(this.CONTACT_EMAIL);
-      showToast('📋 Correo copiado: ' + this.CONTACT_EMAIL, 'success');
+      showToast('Correo copiado: ' + this.CONTACT_EMAIL, 'success');
     } catch (e) {
       showToast('Correo: ' + this.CONTACT_EMAIL, 'info', 6000);
     }

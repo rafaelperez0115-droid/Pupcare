@@ -25,7 +25,7 @@ async function exportHistoryPDF() {
 
   closeSettings();
   showLoading(true);
-  showToast('📄 Generando reporte premium...', 'info', 10000);
+  showToast('Generando reporte premium...', 'info', 10000);
 
   try {
     const pet = Profile.data;
@@ -132,7 +132,7 @@ async function exportHistoryPDF() {
     pdf.save(fileName);
 
     showLoading(false);
-    showToast('✅ Reporte generado', 'success');
+    showToast('Reporte generado', 'success');
 
   } catch(e) {
     console.error('Error generando PDF:', e);
