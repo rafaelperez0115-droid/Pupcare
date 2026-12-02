@@ -10,7 +10,6 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const auth    = firebase.auth();
 const db      = firebase.firestore();
-const storage = firebase.storage();
 
 // 💾 Persistencia offline: guarda los datos en el dispositivo.
 // - Reduce mucho las lecturas de Firestore (ahorra cuota gratuita)

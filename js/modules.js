@@ -368,7 +368,7 @@ const Feeding = {
     const c=document.getElementById('feedContent');
     if(!c) return;
     try {
-      const [planDoc,logSnap]=await Promise.all([subRef('feedingPlan').doc('current').get(),subRef('feedingLog').orderBy('createdAt','desc').limit(30).get()]);
+      const [planDoc,logSnap]=await Promise.all([cachedPlan(),subRef('feedingLog').orderBy('createdAt','desc').limit(30).get()]);
       let html='';
       if(planDoc.exists){
         const p=planDoc.data();

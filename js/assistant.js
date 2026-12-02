@@ -164,7 +164,7 @@ const Assistant = {
     const [vaccines, dewormings, vetVisits, medications, notes, weights] = await Promise.all(['vaccines', 'dewormings', 'vetVisits', 'medications', 'behaviorNotes', 'weightHistory'].map(read));
     let tasks = null, plan = null;
     try { tasks = (await subRef('tasks').get()).docs.map((x) => x.data()); } catch (e) { /* sin tareas */ }
-    try { const pd = await subRef('feedingPlan').doc('current').get(); plan = pd.exists ? pd.data() : null; } catch (e) { /* sin plan */ }
+    try { const pd = await cachedPlan(); plan = pd.exists ? pd.data() : null; } catch (e) { /* sin plan */ }
     if ([vaccines, dewormings, vetVisits, medications, notes, weights, tasks].every((x) => x === null)) throw this.err('data');
     return { vaccines: vaccines || [], dewormings: dewormings || [], vetVisits: vetVisits || [], medications: medications || [], notes: notes || [], weights: weights || [], tasks: tasks || [], plan };
   },

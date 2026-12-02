@@ -3,6 +3,49 @@
 // Replica exacta del dashboard premium de PupCare
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// Librerías pesadas bajo demanda: jsPDF (356 KB) y html2canvas (194 KB) solo se usan al exportar el PDF,
+// así que ya no se descargan ni se analizan en cada arranque de la app.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const Libs = {
+  URLS: {
+    jspdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+    html2canvas: 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+  },
+  autoWarm: true,
+  _p: null,
+  ready() { return !!(window.jspdf && window.html2canvas); },
+  _script(url) {
+    return new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = url; el.async = true;
+      el.onload = () => resolve(true);
+      el.onerror = () => { el.remove(); reject(new Error('No se pudo cargar ' + url)); };
+      document.head.appendChild(el);
+    });
+  },
+  load() {
+    if (this.ready()) return Promise.resolve(true);
+    if (this._p) return this._p;
+    const need = [];
+    if (!window.jspdf) need.push(this._script(this.URLS.jspdf));
+    if (!window.html2canvas) need.push(this._script(this.URLS.html2canvas));
+    this._p = Promise.all(need)
+      .then(() => { if (!this.ready()) throw new Error('Librerías incompletas'); return true; })
+      .catch((e) => { this._p = null; throw e; });
+    return this._p;
+  },
+  // Descarga silenciosa unos segundos después de abrir la app (sin bloquear el arranque, y no con datos limitados)
+  warm() {
+    if (this.ready() || this._p) return;
+    const c = navigator.connection;
+    if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) return;
+    if (navigator.onLine === false) return;
+    this.load().catch(() => { /* se reintenta al exportar */ });
+  },
+};
+window.addEventListener('load', () => { setTimeout(() => { try { if (Libs.autoWarm) Libs.warm(); } catch (e) { /* sin precarga */ } }, 5000); });
+
 // Iconos Lucide (SVG inline, stroke)
 const PDF_ICONS = {
   shield:      '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>',
@@ -21,7 +64,12 @@ const PDF_ICONS = {
 
 async function exportHistoryPDF() {
   if (!PET_ID || !Profile.data) { showToast('Primero configura el perfil de tu mascota','error'); return; }
-  if (!window.jspdf || !window.html2canvas) { showToast('Cargando generador, intenta de nuevo','error'); return; }
+  if (!Libs.ready()) {
+    showLoading(true);
+    try { await Libs.load(); }
+    catch (e) { showLoading(false); showToast('No se pudo cargar el generador de PDF. Revisa tu conexión e intenta de nuevo.','error'); return; }
+    showLoading(false);
+  }
 
   closeSettings();
   showLoading(true);

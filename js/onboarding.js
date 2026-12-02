@@ -63,7 +63,7 @@ const Onboarding = {
         subRef('photos').limit(1).get(),
         subRef('weightHistory').limit(1).get(),
         subRef('vaccines').limit(1).get(),
-        subRef('feedingPlan').doc('current').get(),
+        cachedPlan(),
         subRef('activities').limit(1).get(),
       ]);
 

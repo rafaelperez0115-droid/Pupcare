@@ -24,8 +24,7 @@ function openSearch() {
   resetSearchResults();
   setTimeout(() => input.focus(), 100);
 
-  // Precargar datos en segundo plano
-  preloadSearchData();
+  // Los datos se cargan al escribir la primera búsqueda (antes se leían 10 colecciones al abrir)
 }
 
 function closeSearch() {
@@ -60,16 +59,16 @@ async function preloadSearchData() {
 
   try {
     const [vac, dew, vet, med, notes, acts, care, feed, photos, exps] = await Promise.all([
-      subRef('vaccines').get(),
-      subRef('dewormings').get(),
-      subRef('vetVisits').get(),
-      subRef('medications').get(),
-      subRef('behaviorNotes').get(),
-      subRef('activities').get(),
-      subRef('care').get(),
-      subRef('feedingLog').get(),
-      subRef('photos').get(),
-      subRef('expenses').get().catch(() => ({ docs: [] })),
+      cachedGet('vaccines'),
+      cachedGet('dewormings'),
+      cachedGet('vetVisits'),
+      cachedGet('medications'),
+      cachedGet('behaviorNotes'),
+      cachedGet('activities'),
+      cachedGet('care'),
+      cachedGet('feedingLog'),
+      cachedGet('photos'),
+      cachedGet('expenses').catch(() => ({ docs: [] })),
     ]);
 
     const records = [];

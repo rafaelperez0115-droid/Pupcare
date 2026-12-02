@@ -1108,27 +1108,61 @@ function subRef(col) { return petRef().collection(col); }
 // ⚡ CACHÉ DE CONSULTAS FIRESTORE (Fase 3)
 // Evita consultas repetidas de la misma colección en poco tiempo.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-const _queryCache = new Map();
+const _queryCache = new Map();  // "mascota:colección[#variante]" → { snap, time }
+const _inflight = new Map();    // consultas que van en camino (para no pedir lo mismo dos veces a la vez)
+const _cacheGen = new Map();    // "mascota:colección" → número que sube cada vez que se invalida
+let _cacheEpoch = 0;            // sube al limpiar todo
 const CACHE_TTL = 15000; // 15 segundos
 
-// Obtener una colección completa con caché
-async function cachedGet(col) {
-  const key = `${PET_ID}:${col}`;
-  const cached = _queryCache.get(key);
-  if (cached && (Date.now() - cached.time) < CACHE_TTL) {
-    return cached.snap;
-  }
-  const snap = await subRef(col).get();
-  _queryCache.set(key, { snap, time: Date.now() });
-  return snap;
+// Pide una consulta con caché y SIN duplicados: si la misma consulta ya va en camino,
+// comparte su respuesta; si hubo una escritura mientras viajaba, no guarda el dato viejo.
+function cachedQuery(col, variant, run) {
+  const base = `${PET_ID}:${col}`;
+  const key = variant ? `${base}#${variant}` : base;
+  const hit = _queryCache.get(key);
+  // Las variantes (consultas parciales) solo se reutilizan con el gancho de escritura activo: así nunca quedan viejas tras guardar
+  if (hit && (Date.now() - hit.time) < CACHE_TTL && (!variant || window.__pcWriteHook === true)) return Promise.resolve(hit.snap);
+  const going = _inflight.get(key);
+  if (going) return going;
+  const gen = (_cacheGen.get(base) || 0) + _cacheEpoch;
+  let first;
+  try { first = run(); } catch (e) { first = Promise.reject(e); }
+  const p = (async () => {
+    try {
+      const snap = await first;
+      if (((_cacheGen.get(base) || 0) + _cacheEpoch) === gen) _queryCache.set(key, { snap, time: Date.now() });
+      return snap;
+    } finally {
+      if (_inflight.get(key) === p) _inflight.delete(key);
+    }
+  })();
+  _inflight.set(key, p);
+  return p;
 }
 
-// Invalidar el caché de una colección (tras agregar/borrar)
-function invalidateCache(col) {
+// Obtener una colección completa con caché
+function cachedGet(col) {
+  return cachedQuery(col, '', () => subRef(col).get());
+}
+// Plan de alimentación (documento) y última actividad: se piden desde varias pantallas a la vez
+function cachedPlan() {
+  return cachedQuery('feedingPlan', 'current', () => subRef('feedingPlan').doc('current').get());
+}
+function cachedLastActivity() {
+  return cachedQuery('activities', 'lastByDate', () => subRef('activities').orderBy('date', 'desc').limit(1).get());
+}
+
+// Invalidar el caché de una colección (tras agregar/borrar). petId es opcional (por defecto, la mascota actual)
+function invalidateCache(col, petId) {
   if (col) {
-    _queryCache.delete(`${PET_ID}:${col}`);
+    const base = `${petId || PET_ID}:${col}`;
+    _cacheGen.set(base, (_cacheGen.get(base) || 0) + 1);
+    for (const k of [..._queryCache.keys()]) { if (k === base || k.startsWith(base + '#')) _queryCache.delete(k); }
+    for (const k of [..._inflight.keys()]) { if (k === base || k.startsWith(base + '#')) _inflight.delete(k); }
   } else {
+    _cacheEpoch++;
     _queryCache.clear();
+    _inflight.clear();
   }
   // También invalidar la búsqueda global
   if (typeof invalidateSearchCache === 'function') invalidateSearchCache();
@@ -1136,8 +1170,60 @@ function invalidateCache(col) {
 
 // Limpiar todo el caché al cambiar de mascota
 function clearQueryCache() {
+  _cacheEpoch++;
   _queryCache.clear();
+  _inflight.clear();
 }
+
+// Cada escritura en Firestore (set / update / delete / add / lotes) invalida sola la caché de su
+// colección, tanto al enviarla como al confirmarse. Así ninguna pantalla se queda con datos viejos
+// aunque olvide llamar a invalidateCache(). F = firebase.firestore (la API "compat").
+function installWriteInvalidation(F) {
+  if (!F || F.__pcInval) return false;
+  const hit = (path) => {
+    const s = String(path || '').split('/');
+    if (s[0] === 'pets' && s.length >= 3) { try { invalidateCache(s[2], s[1]); } catch (e) { /* sin caché */ } }
+  };
+  const wrap = (proto, name, pathOf) => {
+    const orig = proto && proto[name];
+    if (typeof orig !== 'function') return;
+    proto[name] = function () {
+      const path = pathOf(this);
+      hit(path);
+      const r = orig.apply(this, arguments);
+      if (r && typeof r.then === 'function') r.then(() => hit(path), () => hit(path));
+      return r;
+    };
+  };
+  ['set', 'update', 'delete'].forEach((n) => wrap(F.DocumentReference && F.DocumentReference.prototype, n, (ref) => ref.path));
+  wrap(F.CollectionReference && F.CollectionReference.prototype, 'add', (ref) => ref.path);
+  const B = F.WriteBatch && F.WriteBatch.prototype;
+  if (B) {
+    ['set', 'update', 'delete'].forEach((n) => {
+      const orig = B[n];
+      if (typeof orig !== 'function') return;
+      B[n] = function (ref) {
+        try { (this.__pcPaths = this.__pcPaths || []).push(ref && ref.path); } catch (e) { /* sin registro */ }
+        return orig.apply(this, arguments);
+      };
+    });
+    const commit = B.commit;
+    if (typeof commit === 'function') {
+      B.commit = function () {
+        const paths = (this.__pcPaths || []).slice();
+        paths.forEach(hit);
+        const r = commit.apply(this, arguments);
+        if (r && typeof r.then === 'function') r.then(() => paths.forEach(hit), () => paths.forEach(hit));
+        return r;
+      };
+    }
+  }
+  F.__pcInval = true;
+  window.__pcWriteHook = true;
+  return true;
+}
+try { if (typeof firebase !== 'undefined' && firebase.firestore) installWriteInvalidation(firebase.firestore); }
+catch (e) { console.warn('Invalidación automática de caché no disponible:', e && e.message); }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // ⬅️ GESTO DE RETROCESO (estilo app nativa)

@@ -267,7 +267,8 @@ const Home = {
   refreshData() {
     if (typeof currentView === 'undefined' || currentView !== 'inicio') return;
     if (!PET_ID || !Profile.data) return;
-    ['vetVisits', 'medications', 'photos', 'activities', 'diary'].forEach(c => invalidateCache(c));
+    // Las escrituras invalidan la caché solas (installWriteInvalidation); si eso no estuviera disponible, se hace a mano
+    if (!window.__pcWriteHook) ['vetVisits', 'medications', 'photos', 'activities', 'diary'].forEach(c => invalidateCache(c));
     this.updateHero();
     this.loadStats();
     this.loadInfoGrid();
@@ -294,7 +295,7 @@ const Home = {
       try {
         const [vacSnap, feedDoc] = await Promise.all([
           subRef('vaccines').limit(1).get(),
-          subRef('feedingPlan').doc('current').get(),
+          cachedPlan(),
         ]);
         hasVaccines    = !vacSnap.empty;
         hasFeedingPlan = feedDoc.exists;
@@ -585,9 +586,9 @@ const Home = {
   async loadInfoGrid() {
     try {
       const [actSnap, feedDoc, careSnap, vacSnap, dewSnap, medSnap, vetSnap] = await Promise.all([
-        subRef('activities').orderBy('createdAt','desc').limit(1).get(),
-        subRef('feedingPlan').doc('current').get(),
-        subRef('care').orderBy('createdAt','desc').limit(40).get(),
+        cachedQuery('activities', 'lastCreated', () => subRef('activities').orderBy('createdAt','desc').limit(1).get()),
+        cachedPlan(),
+        cachedQuery('care', 'recent40', () => subRef('care').orderBy('createdAt','desc').limit(40).get()),
         cachedGet('vaccines'),
         cachedGet('dewormings'),
         cachedGet('medications'),
@@ -721,7 +722,7 @@ const Home = {
     const body = document.getElementById('evolutionBody');
     if (!body) return;
     try {
-      const snap = await subRef('weightHistory').orderBy('recordedAt', 'desc').limit(8).get();
+      const snap = await cachedQuery('weightHistory', 'recent8', () => subRef('weightHistory').orderBy('recordedAt', 'desc').limit(8).get());
       const recs = snap.docs.slice().reverse().map(d => ({
         weight: d.data().weight,
         unit:   d.data().unit || 'kg',
@@ -811,7 +812,7 @@ const Home = {
       }
 
       // 3. Inactividad (días sin registrar actividad)
-      const actSnap = await subRef('activities').orderBy('date','desc').limit(1).get();
+      const actSnap = await cachedLastActivity();
       if (!actSnap.empty) {
         const lastAct = new Date(actSnap.docs[0].data().date + 'T00:00:00');
         const daysSince = Math.floor((now-lastAct)/86400000);
@@ -918,7 +919,7 @@ const Home = {
       else if (dewStatus === 'none') score -= 15;
       // Bonus/penalización por actividad reciente
       try {
-        const actSnap = await subRef('activities').orderBy('date','desc').limit(1).get();
+        const actSnap = await cachedLastActivity();
         if (!actSnap.empty) {
           const lastAct = new Date(actSnap.docs[0].data().date+'T00:00:00');
           const daysSince = Math.floor((now - lastAct)/86400000);
@@ -974,7 +975,7 @@ const Home = {
       const [vacSnap, dewSnap, tasksSnap] = await Promise.all([
         cachedGet('vaccines'),
         cachedGet('dewormings'),
-        subRef('tasks').where('completed','==',false).get().catch(()=>({docs:[]})),
+        cachedQuery('tasks', 'open', () => subRef('tasks').where('completed','==',false).get()).catch(()=>({docs:[]})),
       ]);
 
       // Próximas vacunas
@@ -1113,7 +1114,7 @@ const Home = {
         subRef('vaccines').where('date','>=',yearStart).where('date','<=',yearEnd).get(),
         subRef('vetVisits').where('date','>=',yearStart).where('date','<=',yearEnd).get(),
         subRef('weightHistory').orderBy('recordedAt','asc').get(),
-        subRef('photos').get(),
+        cachedGet('photos'),
         subRef('expenses').where('date','>=',yearStart).where('date','<=',yearEnd).get(),
       ]);
 
@@ -1247,7 +1248,7 @@ const Home = {
     if (!c) return;
     try {
       let snap;
-      try { snap = await subRef('tasks').where('completed','==',false).orderBy('dueDate','asc').limit(10).get(); }
+      try { snap = await cachedQuery('tasks', 'top10', () => subRef('tasks').where('completed','==',false).orderBy('dueDate','asc').limit(10).get()); }
       catch { snap = await subRef('tasks').where('completed','==',false).limit(10).get(); }
       if (snap.empty) { c.innerHTML='<p style="color:var(--text2);font-size:0.85rem;padding:4px 0;">Sin tareas pendientes</p>'; return; }
       const ICONS=Home.TASK_ICONS;
@@ -1272,7 +1273,7 @@ const Home = {
   async loadRecentActivity() {
     const c=document.getElementById('recentActivity'); if(!c) return;
     try {
-      const snap=await subRef('activities').orderBy('createdAt','desc').limit(5).get();
+      const snap=await cachedQuery('activities', 'recent5', () => subRef('activities').orderBy('createdAt','desc').limit(5).get());
       const ICONS={'Paseo':'route','Entrenamiento':'star','Juego':'bone','Natación':'droplet','Otro':'sparkles'};
       if(snap.empty){c.innerHTML='<p style="color:var(--text2);font-size:0.85rem;padding:4px 0;">Sin actividades registradas</p>';return;}
       c.innerHTML=snap.docs.map(doc=>{const d=doc.data();const det=[d.duration,d.distance].filter(Boolean).join(' · ');return`<div class="swipe-card stagger-item" data-swipe-delete><div class="swipe-bg"><button onclick="Home.deleteActivity('${Safe.id(doc.id)}')" aria-label="Eliminar actividad">${Icon.get('trash',17)}</button></div><div class="activity-card swipe-inner"><div class="activity-icon">${Icon.get(ICONS[d.type]||'sparkles', 20)}</div><div class="activity-info"><div class="activity-title">${sanitize(d.type)}</div><div class="activity-sub">${formatDateRelative(d.date)}${det?' · '+sanitize(det):''}</div></div><button class="btn-edit" onclick="Home.editActivity('${Safe.id(doc.id)}')" aria-label="Editar actividad" title="Editar">${Icon.get('edit',17)}</button><button class="activity-del" onclick="Home.deleteActivity('${Safe.id(doc.id)}')" aria-label="Eliminar actividad" title="Eliminar">${Icon.get('trash',17)}</button></div></div>`;}).join('');
