@@ -4925,3 +4925,52 @@ button:active:not(:disabled) {
 .dy-pick-actions { display: flex; gap: 8px; margin-top: 8px; }
 .dy-pick-actions .petcard-btn { flex: 1; }
 .dy-add-photo { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   v47 — Asistente IA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.as-card { margin-bottom: 0; }
+.as-wrap { display: flex; flex-direction: column; min-height: 62vh; }
+.as-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; }
+.as-head-note { font-size: 0.72rem; color: var(--text3); line-height: 1.35; }
+.as-new { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; font: inherit; font-size: 0.76rem; font-weight: 700; color: var(--text2); background: var(--card2); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 6px 11px; cursor: pointer; }
+.as-list { flex: 1; display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; }
+
+.as-intro { text-align: center; padding: 14px 6px 4px; }
+.as-intro-ic { display: grid; place-items: center; }
+.as-intro-ic .ui-icon-badge { width: 56px; height: 56px; border-radius: 18px; }
+.as-intro-title { font-weight: 800; font-size: 1.02rem; color: var(--text); margin-top: 10px; overflow-wrap: anywhere; }
+.as-intro-text { font-size: 0.84rem; color: var(--text2); line-height: 1.5; margin-top: 6px; }
+.as-chips { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.as-chip { text-align: left; font: inherit; font-size: 0.86rem; font-weight: 600; line-height: 1.35; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; cursor: pointer; }
+.as-chip:active { background: var(--card2); border-color: var(--primary); }
+.as-privacy { font-size: 0.72rem; color: var(--text3); line-height: 1.45; text-align: center; margin-top: 4px; }
+
+.as-msg { max-width: 88%; padding: 10px 13px; border-radius: 16px; font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere; }
+.as-msg.u { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 6px; white-space: pre-wrap; }
+.as-msg.a { align-self: flex-start; background: var(--card); border: 1px solid var(--border); color: var(--text); border-bottom-left-radius: 6px; }
+.as-msg.a p { margin: 0 0 8px; }
+.as-msg.a p:last-child, .as-msg.a ul:last-child, .as-msg.a ol:last-child { margin-bottom: 0; }
+.as-msg.a ul, .as-msg.a ol { margin: 0 0 8px; padding-left: 20px; }
+.as-msg.a li { margin-bottom: 3px; }
+.as-msg.w, .as-msg.e { align-self: stretch; max-width: 100%; display: flex; align-items: flex-start; gap: 10px; font-size: 0.86rem; }
+.as-msg.w { background: rgba(var(--danger-rgb), 0.13); border: 1px solid rgba(var(--danger-rgb), 0.45); color: var(--text); font-weight: 600; }
+.as-msg.w .as-msg-ic { color: var(--danger); }
+.as-msg.e { background: rgba(var(--warning-rgb), 0.1); border: 1px solid rgba(var(--warning-rgb), 0.35); color: var(--text); }
+.as-msg.e .as-msg-ic { color: var(--warning); }
+.as-msg-ic { flex-shrink: 0; display: grid; place-items: center; margin-top: 1px; }
+.as-msg.w > div, .as-msg.e > div { min-width: 0; flex: 1; }
+.as-retry { display: flex; align-items: center; gap: 5px; width: max-content; margin: 8px 0 0; font: inherit; font-size: 0.8rem; font-weight: 800; color: var(--primary-light); background: none; border: 0; padding: 6px 0; cursor: pointer; }
+.as-typing { display: inline-flex; align-items: center; gap: 5px; padding: 13px 15px; }
+.as-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); animation: asDot 1.2s infinite ease-in-out; }
+.as-dot:nth-child(2) { animation-delay: 0.18s; }
+.as-dot:nth-child(3) { animation-delay: 0.36s; }
+@keyframes asDot { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.as-cancel { margin-left: 8px; font: inherit; font-size: 0.74rem; font-weight: 700; color: var(--text2); background: none; border: 0; padding: 2px 4px; cursor: pointer; }
+
+.as-bar { position: sticky; bottom: 0; display: flex; align-items: flex-end; gap: 8px; margin: 0 -20px; padding: 10px 20px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--bg2); border-top: 1px solid var(--border); }
+.as-input { flex: 1; min-width: 0; resize: none; min-height: 46px; max-height: 120px; line-height: 1.4; padding: 11px 14px; font-size: 16px; border-radius: 23px; }
+.as-send { flex-shrink: 0; width: 46px; height: 46px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--primary); color: #fff; cursor: pointer; }
+.as-send:disabled, .as-input:disabled { opacity: 0.5; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .as-dot { animation: none; opacity: 0.6; } }
