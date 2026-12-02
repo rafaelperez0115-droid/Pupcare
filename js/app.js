@@ -886,13 +886,7 @@ function closeConfirm() {
 function showToast(msg, type='info', duration=3200) {
   const c=document.getElementById('toastContainer');
   const t=document.createElement('div');
-  t.className=`toast ${type}`;
-  // Ícono SVG según el tipo. Si el texto empieza con un emoji (de pantallas aún no migradas), se quita.
-  const limpio = String(msg).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '');
-  const ic = (typeof Icon !== 'undefined')
-    ? Icon.get(type === 'success' ? 'check' : type === 'error' ? 'alert' : 'info', 17, 'toast-ic') : '';
-  t.innerHTML = ic + '<span></span>';
-  t.lastChild.textContent = limpio;
+  t.className=`toast ${type}`; t.textContent=msg;
   c.appendChild(t); setTimeout(()=>t.remove(), duration);
   // Feedback háptico sutil según el tipo
   if (type === 'success') haptic(15);

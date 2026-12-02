@@ -2,11 +2,6 @@
 // 💉 Health — Salud
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 const Health = {
-  // Estado de ánimo → [carita SVG, tono]. Lo que se guarda en Firestore es el NOMBRE ('Feliz', …).
-  MOOD_ICONS: {
-    'Feliz':['moodHappy','success'], 'Normal':['moodCalm','info'], 'Juguetón':['moodPlayful','primary'], 'Ansioso':['moodAnxious','warning'],
-    'Cansado':['moodTired','info'], 'Enfermo':['moodSick','warning'], 'Agresivo':['moodAngry','danger'], 'Asustado':['moodScared','warning'],
-  },
   tab: 'vaccines',
 
   async render() {
@@ -132,11 +127,11 @@ const Health = {
 
   vaccineCard(id,d){ return `<div class="card stagger-item"><div class="card-row"><div class="card-icon">${Icon.badge('syringe','primary',22)}</div><div class="card-info"><div class="card-title">${sanitize(d.name)}</div><div class="card-sub">${formatDate(d.date)}${d.brand?' · '+sanitize(d.brand):''}</div></div><button class="btn-edit" onclick="event.stopPropagation();Health.edit('vaccines','${id}')" aria-label="Editar" title="Editar">${Icon.get('edit',17)}</button><button class="btn-delete" onclick="Health.delete('vaccines','${id}')" aria-label="Eliminar" title="Eliminar">${Icon.get('trash',17)}</button></div>${d.nextDate?`<span class="badge badge-primary">${Icon.get('calendar',13)} Próxima: ${formatDate(d.nextDate)}</span>`:''}</div>`; },
   dewormCard(id,d){ return `<div class="card stagger-item"><div class="card-row"><div class="card-icon">${Icon.badge('bug','success',22)}</div><div class="card-info"><div class="card-title">${sanitize(d.product)}</div><div class="card-sub">${formatDate(d.date)} · ${sanitize(d.type||'')}</div></div><button class="btn-edit" onclick="event.stopPropagation();Health.edit('dewormings','${id}')" aria-label="Editar" title="Editar">${Icon.get('edit',17)}</button><button class="btn-delete" onclick="Health.delete('dewormings','${id}')" aria-label="Eliminar" title="Eliminar">${Icon.get('trash',17)}</button></div>${d.nextDate?`<span class="badge badge-secondary">${Icon.get('calendar',13)} Próxima: ${formatDate(d.nextDate)}</span>`:''}</div>`; },
-  vetCard(id,d){ return `<div class="card stagger-item"><div class="card-row"><div class="card-icon">${Icon.badge('hospital','info',22)}</div><div class="card-info"><div class="card-title">${sanitize(d.reason)}</div><div class="card-sub">${formatDate(d.date)}${d.vet?' · Dr. '+sanitize(d.vet):''}</div></div><button class="btn-edit" onclick="event.stopPropagation();Health.edit('vetVisits','${id}')" aria-label="Editar" title="Editar">${Icon.get('edit',17)}</button><button class="btn-delete" onclick="Health.delete('vetVisits','${id}')" aria-label="Eliminar" title="Eliminar">${Icon.get('trash',17)}</button></div>${d.diagnosis?`<p class="card-note">${Icon.get('clipboard',14)} ${sanitize(d.diagnosis)}</p>`:''}${d.cost?`<span class="badge badge-warning">${Icon.get('wallet',13)} $${d.cost}</span>`:''}</div>`; },
+  vetCard(id,d){ return `<div class="card stagger-item"><div class="card-row"><div class="card-icon">${Icon.badge('hospital','info',22)}</div><div class="card-info"><div class="card-title">${sanitize(d.reason)}</div><div class="card-sub">${formatDate(d.date)}${d.vet?' · Dr. '+sanitize(d.vet):''}</div></div><button class="btn-edit" onclick="event.stopPropagation();Health.edit('vetVisits','${id}')" aria-label="Editar" title="Editar">${Icon.get('edit',17)}</button><button class="btn-delete" onclick="Health.delete('vetVisits','${id}')" aria-label="Eliminar" title="Eliminar">${Icon.get('trash',17)}</button></div>${d.diagnosis?`<p class="card-note">📋 ${sanitize(d.diagnosis)}</p>`:''}${d.cost?`<span class="badge badge-warning">💰 $${d.cost}</span>`:''}</div>`; },
 
   noteCard(id,d) {
-    const mi = Health.MOOD_ICONS[d.mood];
-    const icon = mi ? Icon.badge(mi[0], mi[1], 24) : Icon.badge('note', 'primary', 22);
+    const MOODS = {'Feliz':'😄','Normal':'😊','Juguetón':'🎉','Ansioso':'😰','Cansado':'😴','Enfermo':'🤒','Agresivo':'😠','Asustado':'😨'};
+    const icon = MOODS[d.mood] || '📝';
     return `
       <div class="note-card stagger-item">
         <div class="note-card-top">
@@ -163,7 +158,7 @@ const Health = {
     return `
       <div class="med-card stagger-item">
         <div class="med-header">
-          <div class="med-icon">${Icon.badge('pill','primary',22)}</div>
+          <div class="med-icon">💊</div>
           <div class="med-info" style="flex:1;">
             <div class="med-name">${sanitize(d.name)}</div>
             <div class="med-dose">${sanitize(d.dose||'')}${d.frequency ? ' · ' + sanitize(d.frequency) : ''}</div>
@@ -171,7 +166,7 @@ const Health = {
           <button class="btn-edit" onclick="Health.edit('medications','${id}')" aria-label="Editar" title="Editar">${Icon.get('edit',17)}</button><button class="btn-delete" onclick="Health.delete('medications','${id}')" aria-label="Eliminar" title="Eliminar">${Icon.get('trash',17)}</button>
         </div>
         <span class="med-badge ${active?'active':'inactive'}">
-          ${active ? '<span class="med-dot"></span> Activo' : '<span class="med-dot"></span> Finalizado'}
+          ${active ? '🟢 Activo' : '⚫ Finalizado'}
         </span>
         ${daysLeft !== null ? `<div class="med-freq">${Icon.get('calendar',13)} Termina en ${daysLeft} día${daysLeft!==1?'s':''} (${formatDate(d.endDate)})</div>` : ''}
         ${d.startDate ? `<div class="med-freq">Inicio: ${formatDate(d.startDate)}</div>` : ''}
@@ -182,6 +177,7 @@ const Health = {
   openForm(tab, editId = null, editData = null) {
     this._editId = editId;
     const MOODS = ['Feliz','Normal','Juguetón','Ansioso','Cansado','Enfermo','Agresivo','Asustado'];
+    const MOOD_ICONS = {'Feliz':'😄','Normal':'😊','Juguetón':'🎉','Ansioso':'😰','Cansado':'😴','Enfermo':'🤒','Agresivo':'😠','Asustado':'😨'};
     const d = editData || {};
     const v = (x) => x != null ? String(x).replace(/"/g,'&quot;') : '';
     const forms = {
@@ -209,7 +205,7 @@ const Health = {
         <div class="field">
           <label>Estado de ánimo</label>
           <div class="mood-grid" id="moodGrid">
-            ${MOODS.map(m=>`<button class="mood-btn ${d.mood===m?'selected':''}" data-mood="${m}" onclick="Health.selectMood(this)">${Icon.get(Health.MOOD_ICONS[m][0],18)} ${m}</button>`).join('')}
+            ${MOODS.map(m=>`<button class="mood-btn ${d.mood===m?'selected':''}" data-mood="${m}" onclick="Health.selectMood(this)">${MOOD_ICONS[m]} ${m}</button>`).join('')}
           </div>
           <input type="hidden" id="hMood" value="${v(d.mood)}">
         </div>
@@ -218,9 +214,9 @@ const Health = {
         <input type="hidden" id="notePhotoUrl" value="${v(d.photoUrl)}">
         <div class="field">
           <label>Foto (opcional)</label>
-          <div id="notePhotoPreview">${d.photoUrl ? `<div class="note-photo-preview"><img src="${d.photoUrl}" alt="Foto adjunta"><div class="note-photo-remove" onclick="Health.removeNotePhoto()">${Icon.get('close',12)}</div></div>` : ''}</div>
+          <div id="notePhotoPreview">${d.photoUrl ? `<div class="note-photo-preview"><img src="${d.photoUrl}" alt="Foto adjunta"><div class="note-photo-remove" onclick="Health.removeNotePhoto()">✕</div></div>` : ''}</div>
           <input type="file" id="notePhotoInput" accept="image/*" style="display:none" onchange="Health.handleNotePhoto(event)">
-          <button type="button" class="btn-outline btn-full note-photo-btn" onclick="document.getElementById('notePhotoInput').click()">${Icon.get('camera',17)} Adjuntar una foto</button>
+          <button type="button" class="btn-outline btn-full note-photo-btn" onclick="document.getElementById('notePhotoInput').click()">📷 Adjuntar una foto</button>
         </div>
         <button class="btn-primary btn-full" onclick="Health.saveNote()" style="margin-bottom:16px;">${Icon.get('check',17)} ${editId?'Actualizar':'Guardar Nota'}</button>
       `,
@@ -254,7 +250,7 @@ const Health = {
     try{
       if(this._editId){await subRef('vaccines').doc(this._editId).update(data);this._editId=null;}
       else{data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await subRef('vaccines').add(data);}
-      if(typeof invalidateCache==='function')invalidateCache('vaccines');closeModal();showToast('Vacuna guardada','success');await this.loadTab('vaccines');}
+      if(typeof invalidateCache==='function')invalidateCache('vaccines');closeModal();showToast('✅ Vacuna guardada','success');await this.loadTab('vaccines');}
     catch(e){showToast('Error al guardar','error');}finally{showLoading(false);}
   },
 
@@ -266,7 +262,7 @@ const Health = {
     try{
       if(this._editId){await subRef('dewormings').doc(this._editId).update(data);this._editId=null;}
       else{data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await subRef('dewormings').add(data);}
-      if(typeof invalidateCache==='function')invalidateCache('dewormings');closeModal();showToast('Desparasitación guardada','success');await this.loadTab('dewormings');}
+      if(typeof invalidateCache==='function')invalidateCache('dewormings');closeModal();showToast('✅ Desparasitación guardada','success');await this.loadTab('dewormings');}
     catch(e){showToast('Error al guardar','error');}finally{showLoading(false);}
   },
 
@@ -278,7 +274,7 @@ const Health = {
     try{
       if(this._editId){await subRef('vetVisits').doc(this._editId).update(data);this._editId=null;}
       else{data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await subRef('vetVisits').add(data);}
-      if(typeof invalidateCache==='function')invalidateCache('vetVisits');closeModal();showToast('Visita guardada','success');await this.loadTab('vetVisits');}
+      if(typeof invalidateCache==='function')invalidateCache('vetVisits');closeModal();showToast('✅ Visita guardada','success');await this.loadTab('vetVisits');}
     catch(e){showToast('Error al guardar','error');}finally{showLoading(false);}
   },
 
@@ -293,7 +289,7 @@ const Health = {
     try {
       if(this._editId){await subRef('behaviorNotes').doc(this._editId).update(data);this._editId=null;}
       else{data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await subRef('behaviorNotes').add(data);}
-      closeModal(); showToast('Nota guardada','success');
+      closeModal(); showToast('✅ Nota guardada','success');
       await this.loadTab('behaviorNotes');
     } catch(e) { showToast('Error al guardar','error'); }
     finally { showLoading(false); }
@@ -303,12 +299,12 @@ const Health = {
     const file = event.target.files[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) { showToast('Selecciona una imagen válida','error'); return; }
-    showLoading(true); showToast('Subiendo foto...','info',6000);
+    showLoading(true); showToast('⏳ Subiendo foto...','info',6000);
     try {
       const url = await uploadToCloudinary(file);
       document.getElementById('notePhotoUrl').value = url;
-      document.getElementById('notePhotoPreview').innerHTML = `<div class="note-photo-preview"><img src="${url}" alt="Foto adjunta"><div class="note-photo-remove" onclick="Health.removeNotePhoto()">${Icon.get('close',12)}</div></div>`;
-      showToast('Foto lista','success');
+      document.getElementById('notePhotoPreview').innerHTML = `<div class="note-photo-preview"><img src="${url}" alt="Foto adjunta"><div class="note-photo-remove" onclick="Health.removeNotePhoto()">✕</div></div>`;
+      showToast('✅ Foto lista','success');
     } catch(e) { showToast('Error al subir foto','error'); }
     finally { showLoading(false); event.target.value=''; }
   },
@@ -334,7 +330,7 @@ const Health = {
       };
       if(this._editId){await subRef('medications').doc(this._editId).update(data);this._editId=null;}
       else{data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await subRef('medications').add(data);}
-      closeModal(); showToast('Medicamento guardado','success');
+      closeModal(); showToast('✅ Medicamento guardado','success');
       await this.loadTab('medications');
     } catch(e) { showToast('Error al guardar','error'); }
     finally { showLoading(false); }
@@ -343,7 +339,7 @@ const Health = {
   delete(col,id) {
     showConfirm('¿Eliminar registro?','Esta acción no se puede deshacer.',async()=>{
       showLoading(true);
-      try{await subRef(col).doc(id).delete();if(typeof invalidateCache==='function')invalidateCache(col);showToast('Eliminado','info');await this.loadTab(col);}
+      try{await subRef(col).doc(id).delete();if(typeof invalidateCache==='function')invalidateCache(col);showToast('🗑️ Eliminado','info');await this.loadTab(col);}
       catch(e){showToast('Error','error');}finally{showLoading(false);}
     });
   },
@@ -357,7 +353,7 @@ const Feeding = {
     document.getElementById('view-comida').innerHTML = `
       <div class="sec-header">
         <h2 class="sec-title">Alimentación</h2>
-        <button class="btn-primary btn-sm" onclick="Feeding.openPlan()">${Icon.get('settings',16)} Plan</button>
+        <button class="btn-primary btn-sm" onclick="Feeding.openPlan()">⚙️ Plan</button>
       </div>
       <div id="feedContent">${skeletonList(2)}</div>`;
     addFAB(()=>this.openLog());
@@ -372,33 +368,33 @@ const Feeding = {
       let html='';
       if(planDoc.exists){
         const p=planDoc.data();
-        html+=`<div class="plan-card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">${Icon.badge('bowl','primary',22)}<div><div style="font-weight:700;">${sanitize(p.foodType)}</div>${p.brand?`<div style="font-size:0.8rem;color:var(--text2);">${sanitize(p.brand)}</div>`:''}</div></div><div class="plan-grid"><div class="plan-item"><span>Cantidad</span>${p.amount} ${p.unit||'g'}</div><div class="plan-item"><span>Comidas/día</span>${p.mealsPerDay}</div>${p.schedule?.length?`<div class="plan-item" style="grid-column:1/-1"><span>Horarios</span>${p.schedule.join(' · ')}</div>`:''}</div></div>`;
+        html+=`<div class="plan-card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;"><span style="font-size:1.5rem;">🦴</span><div><div style="font-weight:700;">${sanitize(p.foodType)}</div>${p.brand?`<div style="font-size:0.8rem;color:var(--text2);">${sanitize(p.brand)}</div>`:''}</div></div><div class="plan-grid"><div class="plan-item"><span>Cantidad</span>${p.amount} ${p.unit||'g'}</div><div class="plan-item"><span>Comidas/día</span>${p.mealsPerDay}</div>${p.schedule?.length?`<div class="plan-item" style="grid-column:1/-1"><span>Horarios</span>${p.schedule.join(' · ')}</div>`:''}</div></div>`;
       } else {
-        html+=`<div class="card" style="text-align:center;padding:20px;"><p style="color:var(--text2);margin-bottom:12px;">Sin plan de alimentación</p><button class="btn-primary" onclick="Feeding.openPlan()">${Icon.get('settings',16)} Configurar Plan</button></div>`;
+        html+=`<div class="card" style="text-align:center;padding:20px;"><p style="color:var(--text2);margin-bottom:12px;">Sin plan de alimentación</p><button class="btn-primary" onclick="Feeding.openPlan()">⚙️ Configurar Plan</button></div>`;
       }
       html+=`<h3 style="font-size:0.85rem;font-weight:700;margin:14px 0 10px;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;">Historial</h3>`;
       if(logSnap.empty){html+=Empty.html({icon:'bowl',title:'Aún no hay comidas registradas',text:'Anota lo que come para ver su rutina y detectar cambios de apetito.',cta:'Registrar comida',action:'Feeding.openLog()'});}
-      else{html+=logSnap.docs.map(doc=>{const d=doc.data();return`<div class="card stagger-item"><div class="card-row"><div class="card-icon">${d.ate!==false?Icon.badge('check','success',22):Icon.badge('close','danger',22)}</div><div class="card-info"><div class="card-title">${sanitize(d.foodType||'Comida')}</div><div class="card-sub">${formatDateRelative(d.date)}${d.amount?' · '+d.amount+' '+(d.unit||'g'):''}</div></div><button class="btn-delete" onclick="Feeding.delete('${doc.id}')">${Icon.get('trash',17)}</button></div></div>`;}).join('');}
+      else{html+=logSnap.docs.map(doc=>{const d=doc.data();return`<div class="card stagger-item"><div class="card-row"><div class="card-icon">${d.ate!==false?'✅':'❌'}</div><div class="card-info"><div class="card-title">${sanitize(d.foodType||'Comida')}</div><div class="card-sub">${formatDateRelative(d.date)}${d.amount?' · '+d.amount+' '+(d.unit||'g'):''}</div></div><button class="btn-delete" onclick="Feeding.delete('${doc.id}')">${Icon.get('trash',17)}</button></div></div>`;}).join('');}
       c.innerHTML=html;
     } catch(e){c.innerHTML='<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar</p>';}
   },
 
   openPlan(){openModal('Plan de Alimentación',`<div class="field"><label>Tipo de alimento</label><input type="text" id="fType" placeholder="Ej: Croquetas premium"></div><div class="field"><label>Marca</label><input type="text" id="fBrand" placeholder="Ej: Royal Canin"></div><div class="field-row"><div class="field"><label>Cantidad</label><input type="number" id="fAmount" placeholder="200" min="0"></div><div class="field"><label>Unidad</label><select id="fUnit"><option>g</option><option>ml</option><option>tazas</option></select></div></div><div class="field"><label>Comidas por día</label><input type="number" id="fMeals" value="2" min="1" max="6"></div><div class="field"><label>Horarios (separados por coma)</label><input type="text" id="fSched" placeholder="7:00 AM, 6:00 PM"></div><button class="btn-primary btn-full" onclick="Feeding.savePlan()" style="margin-bottom:16px;">${Icon.get('check',17)} Guardar Plan</button>`);},
 
-  async savePlan(){const type=document.getElementById('fType').value.trim();if(!type){markInvalid('fType','El tipo de alimento es requerido');return;}const s=document.getElementById('fSched').value;showLoading(true);try{await subRef('feedingPlan').doc('current').set({foodType:sanitize(type),brand:sanitize(document.getElementById('fBrand').value.trim()),amount:parseFloat(document.getElementById('fAmount').value)||0,unit:document.getElementById('fUnit').value,mealsPerDay:parseInt(document.getElementById('fMeals').value)||2,schedule:s?s.split(',').map(x=>x.trim()).filter(Boolean):[],updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});closeModal();showToast('Plan guardado','success');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}},
+  async savePlan(){const type=document.getElementById('fType').value.trim();if(!type){markInvalid('fType','El tipo de alimento es requerido');return;}const s=document.getElementById('fSched').value;showLoading(true);try{await subRef('feedingPlan').doc('current').set({foodType:sanitize(type),brand:sanitize(document.getElementById('fBrand').value.trim()),amount:parseFloat(document.getElementById('fAmount').value)||0,unit:document.getElementById('fUnit').value,mealsPerDay:parseInt(document.getElementById('fMeals').value)||2,schedule:s?s.split(',').map(x=>x.trim()).filter(Boolean):[],updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});closeModal();showToast('✅ Plan guardado','success');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}},
 
-  openLog(){openModal('Registrar Comida',`<div class="field"><label>Alimento</label><input type="text" id="flType" placeholder="Ej: Croquetas"></div><div class="field-row"><div class="field"><label>Cantidad</label><input type="number" id="flAmt" placeholder="200" min="0"></div><div class="field"><label>Unidad</label><select id="flUnit"><option>g</option><option>ml</option><option>tazas</option></select></div></div><div class="field"><label>Fecha</label><input type="date" id="flDate" value="${today()}"></div><div class="field"><label>¿Comió todo?</label><select id="flAte"><option value="true">Sí, comió todo</option><option value="false">No comió todo</option></select></div><button class="btn-primary btn-full" onclick="Feeding.saveLog()" style="margin-bottom:16px;">${Icon.get('check',17)} Registrar</button>`);},
+  openLog(){openModal('Registrar Comida',`<div class="field"><label>Alimento</label><input type="text" id="flType" placeholder="Ej: Croquetas"></div><div class="field-row"><div class="field"><label>Cantidad</label><input type="number" id="flAmt" placeholder="200" min="0"></div><div class="field"><label>Unidad</label><select id="flUnit"><option>g</option><option>ml</option><option>tazas</option></select></div></div><div class="field"><label>Fecha</label><input type="date" id="flDate" value="${today()}"></div><div class="field"><label>¿Comió todo?</label><select id="flAte"><option value="true">✅ Sí, comió todo</option><option value="false">❌ No comió todo</option></select></div><button class="btn-primary btn-full" onclick="Feeding.saveLog()" style="margin-bottom:16px;">${Icon.get('check',17)} Registrar</button>`);},
 
-  async saveLog(){showLoading(true);try{await subRef('feedingLog').add({foodType:sanitize(document.getElementById('flType').value.trim())||'Comida',amount:parseFloat(document.getElementById('flAmt').value)||null,unit:document.getElementById('flUnit').value,date:document.getElementById('flDate').value,ate:document.getElementById('flAte').value==='true',createdAt:firebase.firestore.FieldValue.serverTimestamp()});closeModal();showToast('Registrado','success');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}},
+  async saveLog(){showLoading(true);try{await subRef('feedingLog').add({foodType:sanitize(document.getElementById('flType').value.trim())||'Comida',amount:parseFloat(document.getElementById('flAmt').value)||null,unit:document.getElementById('flUnit').value,date:document.getElementById('flDate').value,ate:document.getElementById('flAte').value==='true',createdAt:firebase.firestore.FieldValue.serverTimestamp()});closeModal();showToast('✅ Registrado','success');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}},
 
-  delete(id){showConfirm('¿Eliminar?','No se puede deshacer.',async()=>{showLoading(true);try{await subRef('feedingLog').doc(id).delete();showToast('Eliminado','info');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}});},
+  delete(id){showConfirm('¿Eliminar?','No se puede deshacer.',async()=>{showLoading(true);try{await subRef('feedingLog').doc(id).delete();showToast('🗑️ Eliminado','info');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}});},
 };
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 🛁 Care — Cuidados
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 const Care = {
-  TYPES:{'Baño':'droplet','Corte de uñas':'scissors','Cepillado':'brush','Limpieza de oídos':'ear','Limpieza dental':'tooth','Otro':'sparkles'},
+  TYPES:{'Baño':'🛁','Corte de uñas':'✂️','Cepillado':'🪮','Limpieza de oídos':'👂','Limpieza dental':'🦷','Otro':'✨'},
 
   async render() {
     document.getElementById('view-cuidados').innerHTML=`${wellnessSwitchHTML('cuidados')}<div class="sec-header"><h2 class="sec-title">Cuidados</h2></div><div id="careList">${skeletonList(3)}</div>`;
@@ -410,15 +406,15 @@ const Care = {
     const c=document.getElementById('careList');if(!c)return;
     try{const snap=await subRef('care').orderBy('createdAt','desc').limit(50).get();
     if(snap.empty){c.innerHTML=Empty.html({icon:'droplet',title:'Sin registros de cuidado',text:'Baños, corte de uñas, cepillado y más, con su historial.',cta:'Registrar primer cuidado',action:'Care.openForm()'});return;}
-    c.innerHTML=snap.docs.map(doc=>{const d=doc.data();return`<div class="card stagger-item"><div class="card-row"><div class="card-icon">${Icon.badge(this.TYPES[d.type]||'sparkles','info',22)}</div><div class="card-info"><div class="card-title">${sanitize(d.type)}</div><div class="card-sub">${formatDateRelative(d.date)}${d.product?' · '+sanitize(d.product):''}</div></div><button class="btn-delete" onclick="Care.delete('${doc.id}')">${Icon.get('trash',17)}</button></div>${d.notes?`<p class="card-note">${sanitize(d.notes)}</p>`:''}</div>`;}).join('');}
+    c.innerHTML=snap.docs.map(doc=>{const d=doc.data();return`<div class="card stagger-item"><div class="card-row"><div class="card-icon">${this.TYPES[d.type]||'✨'}</div><div class="card-info"><div class="card-title">${sanitize(d.type)}</div><div class="card-sub">${formatDateRelative(d.date)}${d.product?' · '+sanitize(d.product):''}</div></div><button class="btn-delete" onclick="Care.delete('${doc.id}')">${Icon.get('trash',17)}</button></div>${d.notes?`<p class="card-note">${sanitize(d.notes)}</p>`:''}</div>`;}).join('');}
     catch(e){c.innerHTML='<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar</p>';}
   },
 
-  openForm(){openModal('Nuevo Cuidado',`<div class="field"><label>Tipo</label><select id="cType">${Object.keys(this.TYPES).map(t=>`<option value="${t}">${t}</option>`).join('')}</select></div><div class="field"><label>Fecha</label><input type="date" id="cDate" value="${today()}"></div><div class="field"><label>Producto (opcional)</label><input type="text" id="cProd" placeholder="Ej: Shampoo neutro"></div><div class="field"><label>Notas</label><textarea id="cNotes" placeholder="Observaciones..."></textarea></div><button class="btn-primary btn-full" onclick="Care.save()" style="margin-bottom:16px;">${Icon.get('check',17)} Guardar</button>`);},
+  openForm(){openModal('Nuevo Cuidado',`<div class="field"><label>Tipo</label><select id="cType">${Object.entries(this.TYPES).map(([t,i])=>`<option value="${t}">${i} ${t}</option>`).join('')}</select></div><div class="field"><label>Fecha</label><input type="date" id="cDate" value="${today()}"></div><div class="field"><label>Producto (opcional)</label><input type="text" id="cProd" placeholder="Ej: Shampoo neutro"></div><div class="field"><label>Notas</label><textarea id="cNotes" placeholder="Observaciones..."></textarea></div><button class="btn-primary btn-full" onclick="Care.save()" style="margin-bottom:16px;">${Icon.get('check',17)} Guardar</button>`);},
 
-  async save(){showLoading(true);try{await subRef('care').add({type:document.getElementById('cType').value,date:document.getElementById('cDate').value,product:sanitize(document.getElementById('cProd').value.trim()),notes:sanitize(document.getElementById('cNotes').value.trim()),createdAt:firebase.firestore.FieldValue.serverTimestamp()});closeModal();showToast('Registro guardado','success');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}},
+  async save(){showLoading(true);try{await subRef('care').add({type:document.getElementById('cType').value,date:document.getElementById('cDate').value,product:sanitize(document.getElementById('cProd').value.trim()),notes:sanitize(document.getElementById('cNotes').value.trim()),createdAt:firebase.firestore.FieldValue.serverTimestamp()});closeModal();showToast('✅ Registro guardado','success');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}},
 
-  delete(id){showConfirm('¿Eliminar?','No se puede deshacer.',async()=>{showLoading(true);try{await subRef('care').doc(id).delete();showToast('Eliminado','info');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}});},
+  delete(id){showConfirm('¿Eliminar?','No se puede deshacer.',async()=>{showLoading(true);try{await subRef('care').doc(id).delete();showToast('🗑️ Eliminado','info');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}});},
 };
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -432,11 +428,7 @@ const Album = {
     document.getElementById('view-album').innerHTML = `
       <div class="sec-header">
         <h2 class="sec-title">Álbum de ${Profile.data?.name||'tu mascota'}</h2>
-      </div>
-      <div class="album-tools" role="group" aria-label="Herramientas del álbum">
-        <button type="button" class="btn-compare" onclick="Album.openCompare()">${Icon.get('compare',16)} Comparar</button>
-        <button type="button" class="btn-compare" onclick="GrowthAI.showTimeline()">${Icon.get('timeline',16)} Línea de tiempo</button>
-        <button type="button" class="btn-compare" onclick="GrowthAI.showHistory()">${Icon.get('chart',16)} Análisis</button>
+        <button class="btn-compare" onclick="Album.openCompare()">⚖️ Comparar</button>
       </div>
       <input type="file" id="albumInput" accept="image/*" style="display:none" onchange="Album.handleUpload(event)">
       <div id="albumGrid">${skeletonAlbum(9)}</div>
@@ -503,7 +495,7 @@ const Album = {
             </div>
             ${hasPreviousMonth ? `
             <button class="btn-growth-ai" onclick="GrowthAI.analyze('${month}')">
-              ${Icon.get('sparkles',17)} Analizar crecimiento con IA
+              🧠 Analizar crecimiento con IA
             </button>` : ''}`;
         }).join('');
     } catch(e) {
@@ -549,10 +541,10 @@ const Album = {
     viewer.innerHTML = `
       <!-- Barra superior -->
       <div style="position:absolute;top:0;left:0;right:0;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(to bottom,rgba(0,0,0,0.85),transparent);z-index:10;">
-        <button onclick="Album.closeViewer()" aria-label="Volver" style="width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,0.12);color:#fff;font-size:1.4rem;display:flex;align-items:center;justify-content:center;">${Icon.get('arrowLeft',20)}</button>
+        <button onclick="Album.closeViewer()" aria-label="Volver" style="width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,0.12);color:#fff;font-size:1.4rem;display:flex;align-items:center;justify-content:center;">←</button>
         <span style="color:rgba(255,255,255,0.8);font-size:0.82rem;font-weight:600;">${idx+1} / ${total}</span>
         <div style="display:flex;gap:8px;">
-          <button onclick="Album.sharePhoto('${photo.url}','${sanitize(photo.caption||'')}')" style="width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,0.12);color:#fff;font-size:1rem;display:flex;align-items:center;justify-content:center;" title="Compartir foto">${Icon.get('share',17)}</button>
+          <button onclick="Album.sharePhoto('${photo.url}','${sanitize(photo.caption||'')}')" style="width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,0.12);color:#fff;font-size:1rem;display:flex;align-items:center;justify-content:center;" title="Compartir foto">📤</button>
           <button onclick="Album.deletePhoto('${photo.id}',${idx})" style="width:38px;height:38px;border-radius:50%;background:rgba(var(--danger-rgb),0.2);color:var(--danger);font-size:1rem;display:flex;align-items:center;justify-content:center;" title="Eliminar foto">${Icon.get('trash',17)}</button>
         </div>
       </div>
@@ -662,25 +654,22 @@ const Album = {
     this._compareA = null;
     this._compareB = null;
 
-    // Ordenar de más antigua a más reciente por la FECHA de la foto (la que ve el usuario);
-    // si dos fotos tienen la misma fecha, desempata el orden en que se subieron.
+    // Ordenar fotos de más antigua a más reciente
     const sorted = [...this.photos].sort((a,b) => {
-      const da = a.date || '', db = b.date || '';
-      if (da !== db) return da < db ? -1 : 1;
       const ta = a.createdAt?.toMillis?.() || 0;
       const tb = b.createdAt?.toMillis?.() || 0;
       return ta - tb;
     });
 
-    openModal('Comparar crecimiento', `
+    openModal('⚖️ Comparar crecimiento', `
       <div class="compare-intro">
-        Elige dos fotos y desliza para ver el cambio de ${sanitize(Profile.data?.name||'tu mascota')}.
+        Selecciona dos fotos para verlas lado a lado y apreciar el cambio de ${sanitize(Profile.data?.name||'tu mascota')}.
       </div>
       <div class="compare-picker" id="comparePicker">
         ${sorted.map((p, i) => `
           <div class="compare-pick-item" data-url="${p.url}" data-date="${p.date||''}" onclick="Album.pickCompare(this)">
             <img src="${thumbUrl(p.url, 200)}" alt="Foto" loading="lazy">
-            <div class="compare-pick-check">${Icon.get('check',12)}</div>
+            <div class="compare-pick-check">✓</div>
           </div>
         `).join('')}
       </div>
@@ -715,26 +704,43 @@ const Album = {
       const ready = this._compareA && this._compareB;
       btn.style.opacity = ready ? '1' : '0.5';
       btn.style.pointerEvents = ready ? 'auto' : 'none';
-      btn.innerHTML = ready ? Icon.get('compare',16) + ' Ver comparación' : 'Selecciona 2 fotos';
+      btn.textContent = ready ? '⚖️ Ver comparación' : 'Selecciona 2 fotos';
       btn.className = ready ? 'btn-primary btn-full' : 'btn-outline btn-full';
     }
   },
 
   showCompare() {
     if (!this._compareA || !this._compareB) return;
-    // El selector ya está ordenado de la foto más antigua a la más reciente (por fecha,
-    // y por orden de subida si la fecha es igual): la primera elegida es el "antes".
+    // Determinar cuál es más antigua por su posición en el picker
     const items = [...document.querySelectorAll('.compare-pick-item.selected')];
-    if (items.length < 2) return;
-    const urlA = items[0].dataset.url, urlB = items[1].dataset.url;
-    const dateA = items[0].dataset.date || '', dateB = items[1].dataset.date || '';
+    let urlA = this._compareA, urlB = this._compareB;
+    let dateA = '', dateB = '';
+    items.forEach(it => {
+      if (it.dataset.url === urlA) dateA = it.dataset.date;
+      if (it.dataset.url === urlB) dateB = it.dataset.date;
+    });
+    // Ordenar: A = más antigua, B = más reciente
+    if (dateA && dateB && dateA > dateB) {
+      [urlA, urlB] = [urlB, urlA];
+      [dateA, dateB] = [dateB, dateA];
+    }
 
     const result = document.getElementById('compareResult');
     if (!result) return;
-    result.innerHTML = '<div class="compare-view">' + Compare.html({
-      before: { url: optimizedUrl(urlA, 900), label: 'Antes',   date: dateA ? formatDate(dateA) : '' },
-      after:  { url: optimizedUrl(urlB, 900), label: 'Después', date: dateB ? formatDate(dateB) : '' },
-    }) + '</div>';
+    result.innerHTML = `
+      <div class="compare-view">
+        <div class="compare-side">
+          <div class="compare-label">ANTES</div>
+          <img src="${optimizedUrl(urlA, 600)}" alt="Antes">
+          ${dateA ? `<div class="compare-date">${formatDate(dateA)}</div>` : ''}
+        </div>
+        <div class="compare-divider">→</div>
+        <div class="compare-side">
+          <div class="compare-label">DESPUÉS</div>
+          <img src="${optimizedUrl(urlB, 600)}" alt="Después">
+          ${dateB ? `<div class="compare-date">${formatDate(dateB)}</div>` : ''}
+        </div>
+      </div>`;
     result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   },
 
@@ -743,7 +749,7 @@ const Album = {
       showLoading(true);
       try {
         await subRef('photos').doc(id).delete();
-        showToast('Foto eliminada', 'info');
+        showToast('🗑️ Foto eliminada', 'info');
         this.closeViewer();
         await this.load();
       } catch(e) { showToast('Error al eliminar','error'); }
@@ -773,7 +779,7 @@ const Album = {
   async copyPhotoUrl(url) {
     try {
       await navigator.clipboard.writeText(url);
-      showToast('Enlace copiado al portapapeles', 'success');
+      showToast('✅ Enlace copiado al portapapeles', 'success');
     } catch(e) {
       showToast('No se pudo copiar el enlace', 'error');
     }
@@ -783,7 +789,7 @@ const Album = {
     const file = event.target.files[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) { showToast('Selecciona una imagen válida','error'); return; }
-    openModal('Nueva Foto',`<div style="text-align:center;padding:20px;"><div class="load-icon">${Icon.badge('camera','primary',28)}</div><p style="color:var(--text2);">Subiendo imagen...</p></div>`);
+    openModal('Nueva Foto',`<div style="text-align:center;padding:20px;"><div class="load-icon">📸</div><p style="color:var(--text2);">Subiendo imagen...</p></div>`);
     showLoading(true);
     try {
       const url = await uploadToCloudinary(file);
@@ -809,7 +815,7 @@ const Album = {
         date: document.getElementById('pMonth').value,
         createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       });
-      closeModal(); showToast('Foto guardada','success');
+      closeModal(); showToast('📸 Foto guardada','success');
       await this.load();
     } catch(e) { showToast('Error','error'); }
     finally { showLoading(false); }
