@@ -5,7 +5,6 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const ScanAI = {
-  WORKER_URL: 'https://pupcare-ai.rafaelperez0115.workers.dev',
 
   _type: null,      // 'vaccines' o 'dewormings'
   _extracted: null, // datos extraídos por la IA
@@ -183,22 +182,18 @@ Responde ÚNICAMENTE con un objeto JSON válido (sin markdown, sin backticks):
   "notes": "observaciones o vacío"
 }`;
 
-    const response = await fetch(this.WORKER_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{
-          parts: [
-            { text: prompt },
-            { inline_data: { mime_type: 'image/jpeg', data: base64 } },
-          ],
-        }],
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 2000,
-          responseMimeType: 'application/json',
-        },
-      }),
+    const response = await aiFetch({
+      contents: [{
+        parts: [
+          { text: prompt },
+          { inline_data: { mime_type: 'image/jpeg', data: base64 } },
+        ],
+      }],
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: 2000,
+        responseMimeType: 'application/json',
+      },
     });
 
     const data = await response.json();
@@ -474,8 +469,10 @@ Responde ÚNICAMENTE con un objeto JSON válido (sin markdown, sin backticks):
 
   friendlyError(e) {
     const msg = e.message || '';
+    if (e && e.code === 'no-session') return msg;
     if (msg.startsWith('GEMINI:')) {
       const detail = msg.replace('GEMINI:', '').trim();
+      if (/sesión|minuto|límite diario/i.test(detail)) return detail;
       if (/API key|401|403/i.test(detail)) return 'La clave de IA no es válida. Revisa la configuración del Worker.';
       if (/quota|429|RESOURCE_EXHAUSTED/i.test(detail)) return 'Se alcanzó el límite diario de la IA. Intenta mañana.';
       return 'Error de la IA: ' + detail;

@@ -20,6 +20,40 @@ let currentUser = null;
 let currentView = 'inicio';
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// IA: el Worker exige sesión (token de Firebase)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const AI_WORKER_URL = 'https://pupcare-ai-v2.rafaelperez0115.workers.dev';
+function aiWorkerUrl() { return AI_WORKER_URL; }
+
+// Cabeceras con el token de la sesión. force=true pide un token nuevo (por si el anterior venció).
+async function aiAuthHeaders(force) {
+  const u = (typeof auth !== 'undefined' && auth && auth.currentUser) || currentUser;
+  const sinSesion = (cause) => {
+    const e = new Error('Tu sesión venció. Cierra sesión y vuelve a entrar para usar la IA.');
+    e.code = 'no-session'; if (cause) e.cause = cause; return e;
+  };
+  if (!u || typeof u.getIdToken !== 'function') throw sinSesion();
+  let token;
+  try { token = await u.getIdToken(!!force); }
+  catch (err) {
+    if (err && err.code === 'auth/network-request-failed') { const n = new TypeError('Failed to fetch'); n.code = 'network'; throw n; }
+    throw sinSesion(err);
+  }
+  if (!token) throw sinSesion();
+  return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+}
+
+// POST al Worker de IA. Si responde 401 (token vencido) reintenta UNA vez con un token nuevo.
+async function aiFetch(body, opts) {
+  const o = opts || {};
+  const payload = typeof body === 'string' ? body : JSON.stringify(body);
+  const send = async (force) => fetch(aiWorkerUrl(), { method: 'POST', headers: await aiAuthHeaders(force), body: payload, signal: o.signal });
+  let res = await send(false);
+  if (res.status === 401) res = await send(true);
+  return res;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 📳 FEEDBACK HÁPTICO (vibración sutil)
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 function haptic(pattern = 10) {

@@ -23,7 +23,6 @@ class GrowthError extends Error {
 const GrowthAI = {
 
   // ⚠️ URL de tu Worker de Cloudflare
-  WORKER_URL: 'https://pupcare-ai.rafaelperez0115.workers.dev',
 
   TIMEOUT_MS: 90000,     // máximo de espera por la respuesta de la IA
   MAX_PHOTOS: 3,         // fotos por mes (límite de tamaño de la solicitud)
@@ -420,7 +419,25 @@ const GrowthAI = {
   },
 
   // Envío por XHR: así el progreso de subida es real (fetch no lo expone).
-  _post(body, run) {
+  async _post(body, run) {
+    const conToken = async (force) => {
+      try { return await aiAuthHeaders(force); }
+      catch (e) {
+        if (e && e.code === 'no-session') throw new GrowthError('session', e.message, {});
+        throw new GrowthError('network', 'No se pudo conectar con el servicio de IA. Revisa tu conexión a internet.', { retry: true });
+      }
+    };
+    try { return await this._postOnce(body, run, await conToken(false)); }
+    catch (e) {
+      // Token vencido: se pide uno nuevo y se reintenta una sola vez
+      if (e instanceof GrowthError && e.code === 'session' && e.http401 && !run.cancelled) {
+        return await this._postOnce(body, run, await conToken(true));
+      }
+      throw e;
+    }
+  },
+
+  _postOnce(body, run, headers) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       run.xhr = xhr;
@@ -430,8 +447,8 @@ const GrowthAI = {
       }, this.TIMEOUT_MS);
       const end = () => clearTimeout(timer);
 
-      xhr.open('POST', this.WORKER_URL, true);
-      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.open('POST', aiWorkerUrl(), true);
+      Object.keys(headers).forEach((k) => xhr.setRequestHeader(k, headers[k]));
       xhr.responseType = 'text';
 
       const payload = JSON.stringify(body);
@@ -469,10 +486,17 @@ const GrowthAI = {
   _httpError(status, data, text) {
     const raw = (data && data.error && (data.error.message || data.error)) || (text || '').slice(0, 200) || ('HTTP ' + status);
     const detail = typeof raw === 'string' ? raw : JSON.stringify(raw);
+    if (status === 401) {
+      const e = new GrowthError('session', 'Tu sesión venció. Cierra sesión y vuelve a entrar para usar la IA.', { detail });
+      e.http401 = true; return e;
+    }
+    if (status === 429 && /minuto/i.test(detail)) {
+      return new GrowthError('rate', 'Estás enviando análisis muy seguido. Espera un minuto e inténtalo de nuevo.', { retry: true, detail });
+    }
     if (status === 429 || /quota|RESOURCE_EXHAUSTED/i.test(detail)) {
       return new GrowthError('quota', 'Se alcanzó el límite gratuito de la IA por hoy. Inténtalo mañana.', { detail });
     }
-    if (status === 401 || status === 403 || /API[_ ]?key/i.test(detail)) {
+    if (status === 403 || /API[_ ]?key/i.test(detail)) {
       return new GrowthError('auth', 'El servicio de IA no está autorizado en este momento. Inténtalo más tarde.', { detail });
     }
     if (status === 404 || /model.*(not found|unavailable)/i.test(detail)) {

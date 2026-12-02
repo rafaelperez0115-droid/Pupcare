@@ -6,7 +6,6 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const Tips = {
-  WORKER_URL: 'https://pupcare-ai.rafaelperez0115.workers.dev',
 
   // ── Base de conocimiento: por etapa de vida ──
   STAGES: {
@@ -246,13 +245,9 @@ REGLAS:
 Responde ÚNICAMENTE con JSON válido (sin markdown):
 {"consejos":[{"icon":"nombre del icono","titulo":"máx 6 palabras","texto":"el consejo"}]}`;
 
-      const res = await fetch(this.WORKER_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.6, maxOutputTokens: 4000, responseMimeType: 'application/json' },
-        }),
+      const res = await aiFetch({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.6, maxOutputTokens: 4000, responseMimeType: 'application/json' },
       });
       const data = await res.json();
       if (!res.ok || data.error) throw new Error(data.error?.message || 'HTTP ' + res.status);

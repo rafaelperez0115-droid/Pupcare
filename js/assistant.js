@@ -13,7 +13,6 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const Assistant = {
-  WORKER_URL: 'https://pupcare-ai.rafaelperez0115.workers.dev',
   DAILY_LIMIT: 30,      // preguntas por día y dispositivo (cuida la cuota gratuita compartida)
   MAX_LEN: 500,         // caracteres por pregunta
   KEEP: 40,             // mensajes que se guardan en el dispositivo
@@ -61,6 +60,8 @@ const Assistant = {
       timeout:   ['El asistente tardó demasiado en responder. Inténtalo de nuevo.', true],
       quota:     ['El asistente alcanzó su límite gratuito por hoy. Inténtalo mañana.', false],
       auth:      ['El asistente no está autorizado en este momento. Inténtalo más tarde.', false],
+      session:   ['Tu sesión venció. Cierra sesión y vuelve a entrar para usar el asistente.', false],
+      rate:      ['Estás preguntando muy rápido. Espera un minuto e inténtalo de nuevo.', true],
       model:     ['El asistente no está disponible por ahora. Inténtalo más tarde.', false],
       upstream:  ['El servicio de IA no respondió bien. Inténtalo de nuevo en un momento.', true],
       request:   ['El asistente no pudo procesar la pregunta. Prueba con otras palabras.', false],
@@ -212,8 +213,10 @@ ${ctx}
   errFromStatus(status, data) {
     const detail = (data && data.error && (data.error.message || data.error)) || '';
     const d = typeof detail === 'string' ? detail : JSON.stringify(detail);
+    if (status === 429 && /minuto/i.test(d)) return this.err('rate', d);
     if (status === 429 || /quota|RESOURCE_EXHAUSTED/i.test(d)) return this.err('quota', d);
-    if (status === 401 || status === 403) return this.err('auth', d);
+    if (status === 401) return this.err('session', d);
+    if (status === 403) return this.err('auth', d);
     if (status === 404) return this.err('model', d);
     if (status >= 500) return this.err('upstream', d);
     if (status === 400) return this.err('request', d);
@@ -306,9 +309,9 @@ ${ctx}
       const body = this.buildBody(this._msgs, this.systemPrompt(pet, this._ctx.text, t));
       let res;
       try {
-        res = await fetch(this.WORKER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
+        res = await aiFetch(body, { signal: ctl.signal });
       } catch (e) {
-        throw this._cancelled ? this.err('cancelled') : timedOut ? this.err('timeout') : this.err('network', e);
+        throw this._cancelled ? this.err('cancelled') : timedOut ? this.err('timeout') : (e && e.code === 'no-session') ? this.err('session') : this.err('network', e);
       }
       let data = null;
       try { data = await res.json(); } catch (e) { if (this._cancelled) throw this.err('cancelled'); if (timedOut) throw this.err('timeout'); }
