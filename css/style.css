@@ -4792,3 +4792,29 @@ button:active:not(:disabled) {
 .fb-type { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .acct-del-text .ui-icon { vertical-align: -2px; margin-right: 4px; color: var(--warning); }
 .dog-model-ic { display: grid; place-items: center; color: var(--text2); opacity: 0.6; }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   PASAPORTE DIGITAL (QR)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.passport-card { background: var(--grad-surface); border: 1px solid rgba(var(--primary-rgb), 0.28); }
+.pp-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-bottom: 8px; }
+.pp-head { display: flex; align-items: center; gap: 12px; width: 100%; }
+.pp-avatar { width: 52px; height: 52px; border-radius: 16px; overflow: hidden; flex-shrink: 0; display: grid; place-items: center; background: rgba(var(--primary-rgb), 0.16); color: var(--primary-light); }
+.pp-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pp-id { min-width: 0; }
+.pp-name { font-weight: 800; font-size: 1.15rem; color: var(--text); overflow-wrap: anywhere; }
+.pp-sub { font-size: 0.8rem; color: var(--text2); margin-top: 1px; overflow-wrap: anywhere; }
+.pp-qr-frame { background: #fff; border-radius: 22px; padding: 10px; width: 100%; max-width: 320px; box-shadow: var(--shadow-elev); }
+.pp-qr { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; }
+.pp-scan { font-size: 0.84rem; color: var(--text2); text-align: center; line-height: 1.45; max-width: 320px; }
+.pp-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.pp-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 700; color: var(--text); background: var(--card2); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 6px 12px; }
+.pp-chip .ui-icon { color: var(--primary-light); }
+.pp-note { display: flex; align-items: flex-start; gap: 7px; font-size: 0.76rem; color: var(--text2); line-height: 1.45; text-align: left; }
+.pp-note .ui-icon { margin-top: 2px; color: var(--info); flex-shrink: 0; }
+.pp-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.pp-actions .btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.pp-actions .petcard-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.pp-link { display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: none; border: 0; color: var(--primary-light); font: inherit; font-weight: 700; font-size: 0.86rem; padding: 8px; cursor: pointer; }
+.pp-privacy { display: flex; align-items: flex-start; gap: 8px; font-size: 0.72rem; color: var(--text3); line-height: 1.5; text-align: left; }
+.pp-privacy .ui-icon { margin-top: 2px; flex-shrink: 0; }
