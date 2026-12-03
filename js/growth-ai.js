@@ -24,7 +24,7 @@ const GrowthAI = {
 
   // ⚠️ URL de tu Worker de Cloudflare
 
-  TIMEOUT_MS: 90000,     // máximo de espera por la respuesta de la IA
+  TIMEOUT_MS: 120000,    // máximo de espera por la respuesta de la IA (el informe completo es más largo)
   MAX_PHOTOS: 3,         // fotos por mes (límite de tamaño de la solicitud)
 
   STAGES: [
@@ -151,6 +151,7 @@ const GrowthAI = {
 
     // 3. Medidas que registró el dueño (peso/altura), convertidas a kg y cm
     const measured = await this._measurements(run.single ? '0000-00' : prevKey, monthKey);
+    const prevA = await this._lastAnalysis(monthKey);
     this._check(run);
 
     // 4. Enviar y esperar a la IA (etapas reales)
@@ -159,6 +160,8 @@ const GrowthAI = {
       name: pet.name, breed: pet.breed || 'desconocida', sex: pet.sex || 'desconocido',
       ageMonthsPrev: pet.birthDate && !run.single ? this.ageInMonthsAt(pet.birthDate, prevKey) : null,
       ageMonthsCur:  pet.birthDate ? this.ageInMonthsAt(pet.birthDate, monthKey) : null,
+      gap: run.single ? '' : this._gapText(prevSel, curSel),
+      prevA,
     };
     const body = run.single
       ? this.buildSingleRequest(petData, curImgs.map(i => i.b64), monthKey, measured)
@@ -171,6 +174,9 @@ const GrowthAI = {
     this._stage(run, 'generating', { pct: 92, note: 'Organizando el informe' });
     const text = this._textFrom(data);
     const result = this.normalizeResult(this.parseJSON(text));
+    // Datos que pone la app (no la IA): contexto para el informe
+    result.ctx = { gap: petData.gap || '', age: this._ageText(petData.ageMonthsCur), breed: pet.breed || '',
+      prev: prevA && !run.single ? { month: prevA.month, previousMonth: prevA.previousMonth || '', growthStatus: prevA.growthStatus, single: !!prevA.single } : null };
     const photos = { prev: prevImgs.map(i => i.url), cur: curImgs.map(i => i.url) };
 
     // 6. Guardar en el historial
@@ -309,17 +315,17 @@ const GrowthAI = {
       img.onload = () => {
         try {
           const canvas = document.createElement('canvas');
-          const maxDim = 768;
+          const maxDim = 1024;
           let w = img.width, h = img.height;
           if (w > h && w > maxDim) { h = h * maxDim / w; w = maxDim; }
           else if (h > maxDim) { w = w * maxDim / h; h = maxDim; }
           canvas.width = w; canvas.height = h;
           canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/jpeg', 0.8).split(',')[1]);
+          resolve(canvas.toDataURL('image/jpeg', 0.85).split(',')[1]);
         } catch (e) { reject(e); }
       };
       img.onerror = reject;
-      img.src = url.includes('cloudinary') ? url.replace('/upload/', '/upload/w_768,q_auto/') : url;
+      img.src = url.includes('cloudinary') ? url.replace('/upload/', '/upload/w_1024,q_auto/') : url;
     });
   },
 
@@ -344,7 +350,7 @@ const GrowthAI = {
   },
 
   async _measurements(prevKey, monthKey) {
-    const out = { weight: { prev: null, cur: null }, height: { prev: null, cur: null }, weightSeries: [], heightSeries: [] };
+    const out = { weight: { prev: null, cur: null }, height: { prev: null, cur: null }, weightSeries: [], heightSeries: [], weightAll: [], heightAll: [] };
     try {
       const [ws, hs] = await Promise.all([
         subRef('weightHistory').orderBy('recordedAt', 'asc').get(),
@@ -356,6 +362,9 @@ const GrowthAI = {
       const last = (arr, k) => { const a = inMonth(arr, k); return a.length ? a[a.length - 1].v : null; };
       out.weightSeries = [...inMonth(W, prevKey), ...inMonth(W, monthKey)];
       out.heightSeries = [...inMonth(H, prevKey), ...inMonth(H, monthKey)];
+      // Historial completo hasta el mes analizado (para la curva y el contexto de la IA)
+      out.weightAll = W.filter(r => r.date.slice(0, 7) <= monthKey).slice(-24);
+      out.heightAll = H.filter(r => r.date.slice(0, 7) <= monthKey).slice(-24);
       out.weight = { prev: last(W, prevKey), cur: last(W, monthKey) };
       out.height = { prev: last(H, prevKey), cur: last(H, monthKey) };
     } catch (e) { console.warn('No se pudieron leer las medidas:', e); }
@@ -369,94 +378,116 @@ const GrowthAI = {
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // 📨 SOLICITUD A LA IA
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  buildRequest(pet, prevB64, curB64, monthKey, prevKey, measured) {
-    const mPrev = this.monthLabel(prevKey), mCur = this.monthLabel(monthKey);
-    const line = (arr, unit) => arr.map(r => '  · ' + r.date + ': ' + r.v + ' ' + unit).join('\n');
-    let medidas = 'No hay peso ni altura registrados en estos dos meses. No inventes ninguna medida.';
-    if (this._hasMeasures(measured)) {
-      medidas = '';
-      if (measured.weightSeries.length) medidas += '- Peso (kg):\n' + line(measured.weightSeries, 'kg') + '\n';
-      if (measured.heightSeries.length) medidas += '- Altura a la cruz (cm):\n' + line(measured.heightSeries, 'cm') + '\n';
-      medidas = medidas.trim();
-    }
+  // Último análisis guardado hasta ese mes (contexto para "respecto al análisis anterior")
+  async _lastAnalysis(monthKey) {
+    try {
+      const snap = await subRef('growthAnalysis').orderBy('createdAt', 'desc').limit(8).get();
+      const d = snap.docs.map(x => x.data()).find(a => a && a.month && a.month <= monthKey && a.growthStatus);
+      if (!d) return null;
+      let r = {};
+      try { r = JSON.parse(d.fullResult || '{}'); } catch (e) { /* nada */ }
+      return { month: d.month, previousMonth: d.previousMonth || '', single: !!d.single, growthStatus: d.growthStatus,
+        summary: String(d.summary || '').slice(0, 400), zones: (r.zones || []).slice(0, 6).map(z => (z.zone || '') + ': ' + (z.now || '')).join('; ').slice(0, 500) };
+    } catch (e) { return null; }
+  },
 
-    const promptText = 'Eres un asistente de seguimiento de crecimiento canino. Comparas fotografías de dos meses del mismo perro y describes SOLO lo que se puede ver. No eres veterinario y no emites diagnósticos.\n\n' +
-'DATOS DEL PERRO (los dio el dueño):\n' +
-'- Nombre: ' + pet.name + '\n' +
-'- Raza: ' + pet.breed + '\n' +
-'- Sexo: ' + pet.sex + '\n' +
-'- Edad en ' + mPrev + ': ' + (pet.ageMonthsPrev == null ? 'desconocida' : pet.ageMonthsPrev + ' meses') + '\n' +
-'- Edad en ' + mCur + ': ' + (pet.ageMonthsCur == null ? 'desconocida' : pet.ageMonthsCur + ' meses') + '\n\n' +
-'MEDIDAS REGISTRADAS POR EL DUEÑO (datos MEDIDOS; no los cambies ni los contradigas):\n' + medidas + '\n\n' +
-'Te muestro primero las fotos de ' + mPrev + ' y después las de ' + mCur + '.\n\n' +
+  // Tiempo real entre las fotos comparadas (día exacto si la foto lo tiene; si no, meses)
+  _gapText(prevSel, curSel) {
+    const d = (p) => String((p && p.date) || '');
+    const a = d(prevSel[0]), b = d(curSel[0]);   // las que se muestran primero en el comparador
+    if (!a || !b) return '';
+    if (a.length >= 10 && b.length >= 10) {
+      const A = new Date(a.slice(0, 10) + 'T12:00:00'), B = new Date(b.slice(0, 10) + 'T12:00:00');
+      let m = (B.getFullYear() - A.getFullYear()) * 12 + (B.getMonth() - A.getMonth());
+      const tmp = new Date(A); tmp.setMonth(tmp.getMonth() + m);
+      if (tmp > B) { m--; tmp.setMonth(tmp.getMonth() - 1); }
+      const days = Math.round((B - tmp) / 86400000);
+      if (m <= 0) return days + (days === 1 ? ' día' : ' días');
+      return m + (m === 1 ? ' mes' : ' meses') + (days ? ' y ' + days + (days === 1 ? ' día' : ' días') : '');
+    }
+    const m = (parseInt(b.slice(0, 4), 10) - parseInt(a.slice(0, 4), 10)) * 12 + (parseInt(b.slice(5, 7), 10) - parseInt(a.slice(5, 7), 10));
+    return m > 0 ? 'unos ' + m + (m === 1 ? ' mes' : ' meses') : '';
+  },
+
+  // Texto común: datos, medidas, contexto y estructura del informe completo
+  _promptCommon(pet, measured, single) {
+    const line = (arr, unit) => arr.map(r => '  · ' + r.date + ': ' + r.v + ' ' + unit).join('\n');
+    let hist = '';
+    if (measured && measured.weightAll && measured.weightAll.length) hist += '- Peso (kg), historial completo:\n' + line(measured.weightAll, 'kg') + '\n';
+    if (measured && measured.heightAll && measured.heightAll.length) hist += '- Altura a la cruz (cm), historial completo:\n' + line(measured.heightAll, 'cm') + '\n';
+    const prev = pet.prevA
+      ? 'ANÁLISIS ANTERIOR GUARDADO (' + (pet.prevA.single ? 'foto de ' + this.monthLabel(pet.prevA.month) : this.monthLabel(pet.prevA.previousMonth) + ' → ' + this.monthLabel(pet.prevA.month)) + '):\n' +
+        '- Estado: ' + pet.prevA.growthStatus + '\n- Resumen: ' + (pet.prevA.summary || '—') + (pet.prevA.zones ? '\n- Zonas: ' + pet.prevA.zones : '') + '\n\n'
+      : 'No hay análisis anteriores guardados. Deja "vsPrevious" vacío.\n\n';
+    return {
+      context:
+'HISTORIAL DE MEDIDAS REGISTRADAS POR EL DUEÑO (datos MEDIDOS; no los cambies ni los contradigas):\n' + (hist.trim() || 'No hay peso ni altura registrados. No inventes medidas.') + '\n\n' + prev,
+      rules:
 'REGLAS ESTRICTAS:\n' +
-'1. NO diagnostiques enfermedades ni sugieras causas médicas.\n' +
-'2. NO uses porcentajes, puntajes ni cifras de crecimiento inventadas. No escribas el símbolo de porcentaje ni "/100".\n' +
-'3. Separa con claridad lo OBSERVADO en las fotos, lo MEDIDO (solo lo que aparece arriba) y lo ESTIMADO visualmente. Toda estimación debe indicar en qué se basa.\n' +
-'4. Si algo no se puede saber con fotos, ponlo en "cannotDetermine" en vez de adivinarlo.\n' +
-'5. Evalúa si las fotos son comparables (ángulo, distancia, luz, postura). Si no lo son, usa comparable=false y growthStatus="No concluyente".\n' +
-'6. No inventes medidas (peso, altura, longitud). Usa únicamente las medidas dadas arriba.\n' +
-'7. Tono objetivo, amable y sin alarmismo. Escribe en español.\n\n' +
+'1. NO diagnostiques enfermedades ni sugieras causas médicas. No hables de dolor, displasia, obesidad ni desnutrición.\n' +
+'2. NO uses porcentajes, puntajes ni cifras inventadas. No escribas el símbolo de porcentaje ni "/100".\n' +
+'3. Separa lo OBSERVADO en las fotos, lo MEDIDO (solo las medidas de arriba) y el CONTEXTO general de la raza. Nunca presentes el contexto como algo medido en este perro.\n' +
+'4. Sé específico y concreto: menciona zonas del cuerpo, formas y diferencias que se ven. Evita frases genéricas como "se ve sano".\n' +
+'5. Si algo no se puede ver por el ángulo, la distancia o la luz, dilo en esa zona ("no se aprecia por el ángulo") y baja la certeza.\n' +
+'6. "silhouette" describe solo la forma visible (2 a 3 palabras por campo). Si no se aprecia, escribe "No se aprecia".\n' +
+'7. "watchNext" son cosas para OBSERVAR o REGISTRAR el próximo mes, no indicaciones médicas.\n' +
+'8. Tono cercano, objetivo, sin alarmismo. Escribe en español y usa el nombre del perro.\n\n',
+      schema:
 'Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni backticks) con esta estructura exacta:\n' +
 '{\n' +
-'  "summary": "resumen de 1 a 2 frases, solo con lo observable",\n' +
-'  "growthStatus": "Normal|Acelerado|Lento|Estable|No concluyente",\n' +
+'  "summary": "' + (single ? '3 a 4 frases sobre cómo se ve hoy y cómo encaja con sus medidas y su edad' : '3 a 4 frases: qué cambió, cómo se relaciona con las medidas registradas y qué no se puede afirmar') + '",\n' +
+'  "growthStatus": "' + (single ? 'No concluyente' : 'Normal|Acelerado|Lento|Estable|No concluyente') + '",\n' +
 '  "confidence": "alta|media|baja",\n' +
-'  "photoQuality": { "comparable": true, "notes": "qué tan comparables son las fotos" },\n' +
-'  "visualChanges": [ { "area": "zona del cuerpo", "change": "cambio observado", "certainty": "clara|probable|dudosa" } ],\n' +
-'  "proportions": "proporciones corporales observadas",\n' +
-'  "muscle": "desarrollo muscular observado",\n' +
-'  "coat": "pelaje observado",\n' +
-'  "measurementsNote": "cómo se relacionan las medidas registradas con lo que se ve (vacío si no hay medidas)",\n' +
-'  "estimates": [ { "item": "qué se estima", "value": "estimación cualitativa", "basis": "en qué te basas" } ],\n' +
-'  "cannotDetermine": ["lo que no se puede saber con estas fotos"],\n' +
-'  "conclusions": ["conclusión 1"],\n' +
-'  "recommendations": ["recomendación 1"]\n' +
-'}';
+'  "photoQuality": { "comparable": ' + (single ? 'false' : 'true') + ', "notes": "' + (single ? 'si la foto sirve como referencia para el próximo mes' : 'qué tan comparables son las fotos (ángulo, distancia, luz, postura)') + '" },\n' +
+'  "vsPrevious": "' + (single ? '' : '1 a 2 frases comparando con el análisis anterior guardado (vacío si no hay)') + '",\n' +
+'  "developmentStage": { "stage": "cachorro|juvenil|adulto joven|adulto|senior", "note": "1 a 2 frases de lo que suele pasar a esta edad en esta raza o tipo (conocimiento general, no medido)" },\n' +
+'  "zones": [ { "zone": "Cabeza", "before": "' + (single ? '' : 'cómo se veía en las fotos anteriores') + '", "now": "cómo se ve ahora", "certainty": "clara|probable|dudosa" } ],\n' +
+'  "silhouette": { "waist": "cintura", "ribs": "costillas", "abdomen": "abdomen", "note": "1 frase sobre su contorno, sin diagnosticar" },\n' +
+'  "measurementsNote": "1 a 2 frases sobre la tendencia del historial de medidas y cómo encaja con lo que se ve (vacío si no hay medidas)",\n' +
+'  "watchNext": ["2 a 4 cosas concretas para observar o registrar el próximo mes"],\n' +
+'  "nextPhoto": "1 a 2 frases con un consejo concreto para que la próxima foto sea comparable con estas",\n' +
+'  "cannotDetermine": ["lo que no se puede saber con fotos"]\n' +
+'}\n' +
+'En "zones" incluye, en este orden, las que se puedan ver: Cabeza, Cuello y hombros, Pecho, Lomo y abdomen, Patas, Pelaje.' + (single ? ' Deja "before" vacío.' : ''),
+    };
+  },
+
+  buildRequest(pet, prevB64, curB64, monthKey, prevKey, measured) {
+    const mPrev = this.monthLabel(prevKey), mCur = this.monthLabel(monthKey);
+    const c = this._promptCommon(pet, measured, false);
+    const promptText = 'Eres un asistente experto en seguimiento del crecimiento canino. Comparas fotografías de dos momentos del mismo perro y escribes un informe completo y concreto para su dueño. Describes lo que se ve; no eres veterinario y no emites diagnósticos.\n\n' +
+'DATOS DEL PERRO (los dio el dueño):\n' +
+'- Nombre: ' + pet.name + '\n- Raza: ' + pet.breed + '\n- Sexo: ' + pet.sex + '\n' +
+'- Edad en ' + mPrev + ': ' + (pet.ageMonthsPrev == null ? 'desconocida' : pet.ageMonthsPrev + ' meses') + '\n' +
+'- Edad en ' + mCur + ': ' + (pet.ageMonthsCur == null ? 'desconocida' : pet.ageMonthsCur + ' meses') + '\n' +
+(pet.gap ? '- Tiempo entre las fotos: ' + pet.gap + '\n' : '') + '\n' +
+c.context +
+'Te muestro primero las fotos de ' + mPrev + ' y después las de ' + mCur + '.\n\n' +
+c.rules +
+'9. Evalúa si las fotos son comparables. Si no lo son, usa comparable=false y growthStatus="No concluyente", pero describe igual cada zona con certeza baja.\n\n' +
+c.schema;
 
     const parts = [{ text: promptText }];
-    parts.push({ text: '\n=== FOTOS DE ' + mPrev.toUpperCase() + ' (MES ANTERIOR) ===' });
+    parts.push({ text: '\n=== FOTOS DE ' + mPrev.toUpperCase() + ' (ANTES) ===' });
     prevB64.forEach(b64 => parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } }));
-    parts.push({ text: '\n=== FOTOS DE ' + mCur.toUpperCase() + ' (MES ACTUAL) ===' });
+    parts.push({ text: '\n=== FOTOS DE ' + mCur.toUpperCase() + ' (AHORA) ===' });
     curB64.forEach(b64 => parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } }));
-
-    return {
-      contents: [{ parts }],
-      generationConfig: { temperature: 0.3, maxOutputTokens: 4000, responseMimeType: 'application/json' },
-    };
+    return { contents: [{ parts }], generationConfig: { temperature: 0.4, maxOutputTokens: 8192, responseMimeType: 'application/json' } };
   },
 
   // Una sola foto: describe el estado actual y explica que sin una foto anterior no hay evolución
   buildSingleRequest(pet, curB64, monthKey, measured) {
     const mCur = this.monthLabel(monthKey);
-    const line = (arr, unit) => arr.map(r => '  · ' + r.date + ': ' + r.v + ' ' + unit).join('\n');
-    let medidas = 'No hay peso ni altura registrados este mes. No inventes ninguna medida.';
-    if (this._hasMeasures(measured)) {
-      medidas = '';
-      if (measured.weightSeries.length) medidas += '- Peso (kg):\n' + line(measured.weightSeries, 'kg') + '\n';
-      if (measured.heightSeries.length) medidas += '- Altura a la cruz (cm):\n' + line(measured.heightSeries, 'cm') + '\n';
-      medidas = medidas.trim();
-    }
-    const promptText = 'Eres un asistente de seguimiento de crecimiento canino. Te muestro fotografías de UN SOLO momento (' + mCur + ') del mismo perro. Describe SOLO lo que se puede ver hoy. No hay fotos anteriores, así que NO puedes hablar de evolución ni de cambios en el tiempo. No eres veterinario y no emites diagnósticos.\n\n' +
+    const c = this._promptCommon(pet, measured, true);
+    const promptText = 'Eres un asistente experto en seguimiento del crecimiento canino. Te muestro fotografías de UN SOLO momento (' + mCur + ') del mismo perro. Escribe un informe completo de cómo se ve hoy. No hay fotos anteriores, así que NO hables de cambios en el tiempo a partir de las fotos. No eres veterinario y no emites diagnósticos.\n\n' +
 'DATOS DEL PERRO (los dio el dueño):\n- Nombre: ' + pet.name + '\n- Raza: ' + pet.breed + '\n- Sexo: ' + pet.sex + '\n' +
 '- Edad en ' + mCur + ': ' + (pet.ageMonthsCur == null ? 'desconocida' : pet.ageMonthsCur + ' meses') + '\n\n' +
-'MEDIDAS REGISTRADAS POR EL DUEÑO (datos MEDIDOS; no los cambies):\n' + medidas + '\n\n' +
-'REGLAS ESTRICTAS:\n1. NO diagnostiques enfermedades ni sugieras causas médicas.\n2. NO uses porcentajes ni puntajes.\n' +
-'3. "visualChanges" debe ser una lista VACÍA: sin foto anterior no hay cambios que comparar.\n' +
-'4. "growthStatus" debe ser "No concluyente".\n' +
-'5. En "cannotDetermine" incluye que la evolución en el tiempo no se puede saber sin una foto anterior.\n' +
-'6. "photoQuality.notes": di si la foto sirve como referencia para comparar el próximo mes (de lado, cuerpo completo, buena luz) y qué mejorar.\n' +
-'7. No inventes medidas. Tono objetivo y amable. Escribe en español.\n\n' +
-'Responde ÚNICAMENTE con un objeto JSON válido (sin markdown) con esta estructura exacta:\n' +
-'{\n  "summary": "1 a 2 frases sobre su aspecto actual",\n  "growthStatus": "No concluyente",\n  "confidence": "alta|media|baja",\n' +
-'  "photoQuality": { "comparable": false, "notes": "si sirve como referencia y qué mejorar" },\n  "visualChanges": [],\n' +
-'  "proportions": "proporciones corporales observadas",\n  "muscle": "desarrollo muscular observado",\n  "coat": "pelaje observado",\n' +
-'  "measurementsNote": "cómo se relacionan las medidas registradas con lo que se ve (vacío si no hay)",\n' +
-'  "estimates": [ { "item": "qué se estima", "value": "estimación cualitativa", "basis": "en qué te basas" } ],\n' +
-'  "cannotDetermine": ["lo que no se puede saber con esta foto"],\n  "conclusions": ["conclusión 1"],\n  "recommendations": ["recomendación 1"]\n}';
+c.context + c.rules +
+'9. "growthStatus" debe ser "No concluyente" y en "cannotDetermine" incluye que la evolución en el tiempo no se puede saber sin una foto anterior.\n\n' +
+c.schema;
     const parts = [{ text: promptText }, { text: '\n=== FOTOS DE ' + mCur.toUpperCase() + ' ===' }];
     curB64.forEach(b64 => parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } }));
-    return { contents: [{ parts }], generationConfig: { temperature: 0.3, maxOutputTokens: 4000, responseMimeType: 'application/json' } };
+    return { contents: [{ parts }], generationConfig: { temperature: 0.4, maxOutputTokens: 8192, responseMimeType: 'application/json' } };
   },
 
   // Envío por XHR: así el progreso de subida es real (fetch no lo expone).
@@ -646,7 +677,30 @@ const GrowthAI = {
       conclusions: list(raw.conclusions, 5),
       recommendations: list(raw.recommendations, 6),
     };
-    if (!out.summary && !out.visualChanges.length && !out.conclusions.length) {
+    // Informe completo (v61)
+    const ds = raw.developmentStage && typeof raw.developmentStage === 'object' ? raw.developmentStage : {};
+    const STG = ['cachorro', 'juvenil', 'adulto joven', 'adulto', 'senior'];
+    const stg = String(ds.stage || '').toLowerCase().trim();
+    out.developmentStage = { stage: STG.includes(stg) ? stg : '', note: str(ds.note, 400) };
+    out.zones = arr(raw.zones).map(z => z && typeof z === 'object'
+      ? { zone: str(z.zone, 40), before: str(z.before, 220), now: str(z.now, 260), certainty: lvl(z.certainty, ['clara', 'probable', 'dudosa'], '') }
+      : null).filter(z => z && z.zone && (z.now || z.before)).slice(0, 8);
+    const sil = raw.silhouette && typeof raw.silhouette === 'object' ? raw.silhouette : {};
+    out.silhouette = { waist: str(sil.waist, 40), ribs: str(sil.ribs, 40), abdomen: str(sil.abdomen, 40), note: str(sil.note, 300) };
+    out.vsPrevious = str(raw.vsPrevious, 400);
+    out.watchNext = list(raw.watchNext, 4);
+    out.nextPhoto = str(raw.nextPhoto, 360);
+    out.summary = str(raw.summary, 900);
+    if (out.zones.length) out.full = true;
+    // Contexto que puso la app al guardar (se conserva al reabrir desde el historial)
+    const cx = raw.ctx && typeof raw.ctx === 'object' ? raw.ctx : null;
+    if (cx) {
+      const p = cx.prev && typeof cx.prev === 'object' ? cx.prev : null;
+      const mk = (v) => /^\d{4}-\d{2}$/.test(String(v || '')) ? String(v) : '';
+      out.ctx = { gap: str(cx.gap, 40), age: str(cx.age, 40), breed: str(cx.breed, 60),
+        prev: p && mk(p.month) ? { month: mk(p.month), previousMonth: mk(p.previousMonth), growthStatus: String(p.growthStatus || ''), single: !!p.single } : null };
+    }
+    if (!out.summary && !out.visualChanges.length && !out.conclusions.length && !out.zones.length) {
       throw new GrowthError('empty', 'La IA no devolvió un análisis útil. Inténtalo de nuevo.', { retry: true });
     }
     return out;
@@ -708,6 +762,7 @@ const GrowthAI = {
       estimate: ['src-estimate', 'Estimación visual'],
       unknown:  ['src-unknown',  'No determinable'],
       ai:       ['src-ai',       'Comentario de la IA'],
+      context:  ['src-context',  'Contexto · no medido'],
     };
     const t = T[kind];
     return t ? '<span class="src-tag ' + t[0] + '">' + t[1] + '</span>' : '';
@@ -738,6 +793,12 @@ const GrowthAI = {
 
   measuredCard(m, monthKey, prevKey, note) {
     if (!this._hasMeasures(m)) {
+      if (m && m.weightAll && m.weightAll.length >= 2) {
+        return this._card('Medidas registradas', 'ruler', 'info',
+          '<p class="rep-muted" style="margin-top:0">No hay medidas en estos meses; este es su historial.</p>' +
+          '<div class="rep-curve-wrap">' + this.curveSVG(m.weightAll) + '</div>' +
+          (note ? '<div class="rep-aside">' + this._tag('ai') + '<p>' + sanitize(note) + '</p></div>' : ''), 'measured');
+      }
       return this._card('Medidas registradas', 'ruler', 'info',
         '<p class="rep-muted">No hay peso ni altura registrados en ' + (prevKey === monthKey ? sanitize(this.monthLabel(monthKey)) : sanitize(this.monthLabel(prevKey)) + ' ni en ' + sanitize(this.monthLabel(monthKey))) +
         '. Si los registras, aparecerán aquí como datos medidos.</p>', 'measured');
@@ -757,7 +818,104 @@ const GrowthAI = {
     };
     return this._card('Medidas registradas', 'ruler', 'info',
       '<div class="med-list">' + row('Peso', 'weight', m.weight) + row('Altura a la cruz', 'height', m.height) + '</div>' +
+      (m.weightAll && m.weightAll.length >= 2 ? '<div class="rep-curve-wrap"><span class="rep-curve-t">Historial de peso</span>' + this.curveSVG(m.weightAll) + '</div>' : '') +
       (note ? '<div class="rep-aside">' + this._tag('ai') + '<p>' + sanitize(note) + '</p></div>' : ''), 'measured');
+  },
+
+  // Curva del historial de peso (en la unidad del usuario)
+  curveSVG(series) {
+    if (!series || series.length < 2) return '';
+    const unit = Units.prefWeight();
+    const pts = series.map(r => ({ d: r.date, v: Units.weight(r.v, 'kg', unit) }));
+    const W = 320, H = 96, P = 14;
+    const min = Math.min(...pts.map(p => p.v)), max = Math.max(...pts.map(p => p.v));
+    const span = max - min || 1;
+    const x = i => P + i * (W - 2 * P) / (pts.length - 1);
+    const y = v => H - 20 - (v - min) * (H - 40) / span;
+    const iMax = pts.findIndex(p => p.v === max);
+    const lbl = new Set([0, pts.length - 1, iMax]);
+    const mes = (d) => this.monthTitle(d.slice(0, 7)).slice(0, 3).toLowerCase();
+    return '<svg class="rep-curve" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Historial de peso registrado">' +
+      '<line x1="0" y1="' + (H - 12) + '" x2="' + W + '" y2="' + (H - 12) + '" class="rc-axis"/>' +
+      '<polyline class="rc-line" points="' + pts.map((p, i) => x(i).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' ') + '"/>' +
+      pts.map((p, i) => '<circle class="rc-dot' + (i === pts.length - 1 ? ' rc-dot--last' : '') + '" cx="' + x(i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="' + (i === pts.length - 1 ? 4.5 : 3.2) + '"/>').join('') +
+      [...lbl].map(i => '<text class="rc-val' + (i === pts.length - 1 ? ' rc-val--last' : '') + '" x="' + x(i).toFixed(1) + '" y="' + (y(pts[i].v) - 8).toFixed(1) + '" text-anchor="' + (i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle') + '">' + Units.fmt(pts[i].v) + (i === pts.length - 1 ? ' ' + unit : '') + '</text>').join('') +
+      '<text class="rc-month" x="' + P + '" y="' + (H - 1) + '" text-anchor="start">' + sanitize(mes(pts[0].d)) + '</text>' +
+      '<text class="rc-month" x="' + (W - P) + '" y="' + (H - 1) + '" text-anchor="end">' + sanitize(mes(pts[pts.length - 1].d)) + '</text>' +
+    '</svg>';
+  },
+
+  // ── Informe completo (v61): secciones nuevas ──
+  _fullSections(r, solo, measured, monthKey, prevKey) {
+    const ctx = r.ctx || {};
+    const certTxt = { clara: 'clara', probable: 'probable', dudosa: 'dudosa' };
+    let html = '';
+
+    // Respecto al análisis anterior
+    if (!solo && ctx.prev && r.vsPrevious) {
+      const a = this.status(ctx.prev.growthStatus), b = this.status(r.growthStatus);
+      const rango = ctx.prev.single ? 'Foto de ' + this.monthTitle(ctx.prev.month).replace(/ de \d{4}$/, '').toLowerCase()
+        : this.monthTitle(ctx.prev.previousMonth).replace(/ de \d{4}$/, '').slice(0, 3) + ' → ' + this.monthTitle(ctx.prev.month).replace(/ de \d{4}$/, '').slice(0, 3);
+      html += this._card('Respecto al análisis anterior', 'timeline', 'primary',
+        '<div class="vsp">' +
+          '<div class="vsp-box"><span class="vsp-k">' + sanitize(rango) + '</span><span class="vsp-v"><i style="background:' + a.hex + '"></i>' + sanitize(a.label.replace('Crecimiento ', '')) + '</span></div>' +
+          Icon.get('chevronRight', 16) +
+          '<div class="vsp-box vsp-box--now"><span class="vsp-k">Hoy</span><span class="vsp-v"><i style="background:' + b.hex + '"></i>' + sanitize(b.label.replace('Crecimiento ', '')) + '</span></div>' +
+        '</div><p class="rep-p">' + sanitize(r.vsPrevious) + '</p>', '');
+    }
+
+    // Etapa de desarrollo
+    const ds = r.developmentStage || {};
+    if (ds.stage || ds.note) {
+      const idx = { 'cachorro': 0, 'juvenil': 1, 'adulto joven': 2, 'adulto': 3, 'senior': 3 }[ds.stage];
+      const labels = ['Cachorro', 'Juvenil', 'Adulto joven', ds.stage === 'senior' ? 'Senior' : 'Adulto'];
+      const bar = idx == null ? '' :
+        '<div class="stg" style="--stg:' + ((idx + 0.5) * 25) + '%"><div class="stg-bar">' + labels.map((l, i) => '<span class="' + (i < idx ? 'is-past' : i === idx ? 'is-now' : '') + '"></span>').join('') + '<b class="stg-mark"></b></div>' +
+        '<div class="stg-lbl">' + labels.map((l, i) => '<span class="' + (i === idx ? 'is-now' : '') + '">' + l + '</span>').join('') + '</div></div>';
+      const who = [ctx.age, ctx.breed].filter(Boolean).join(' · ');
+      html += this._card('Etapa de desarrollo', 'paw', 'info',
+        bar + '<p class="rep-p">' + (who ? '<strong>' + sanitize(who) + '.</strong> ' : '') + sanitize(ds.note) + '</p>' +
+        '<p class="rep-muted">Información general de la edad y la raza, no medida en tu mascota.</p>', 'context');
+    }
+    return html;
+  },
+
+  _fullObserved(r, solo) {
+    let html = '';
+    const certTxt = { clara: 'Clara', probable: 'Probable', dudosa: 'Dudosa' };
+    if (r.zones && r.zones.length) {
+      html += this._card(solo ? 'Cómo se ve, zona por zona' : 'Zona por zona', 'camera', 'primary',
+        '<div class="zones">' + r.zones.map(z =>
+          '<div class="zone"><div class="zone-top"><span class="zone-name">' + sanitize(z.zone) + '</span>' +
+            (z.certainty ? '<span class="obs-cert obs-cert--' + z.certainty + '">' + certTxt[z.certainty] + '</span>' : '') + '</div>' +
+            '<dl class="zone-ba">' +
+              (!solo && z.before ? '<dt>Antes</dt><dd class="is-before">' + sanitize(z.before) + '</dd>' : '') +
+              (z.now ? '<dt>' + (solo ? 'Hoy' : 'Ahora') + '</dt><dd>' + sanitize(z.now) + '</dd>' : '') +
+            '</dl></div>').join('') + '</div>', 'observed');
+    }
+    const s = r.silhouette || {};
+    if (s.waist || s.ribs || s.abdomen) {
+      const cell = (k, v) => '<div class="sil-cell"><span>' + k + '</span><b>' + sanitize(v || '—') + '</b></div>';
+      html += this._card('Silueta (lo que se ve)', 'eye', 'primary',
+        '<div class="sil">' + cell('Cintura', s.waist) + cell('Costillas', s.ribs) + cell('Abdomen', s.abdomen) + '</div>' +
+        (s.note ? '<p class="rep-p">' + sanitize(s.note) + '</p>' : '') +
+        '<p class="rep-muted">Para saber si está en su peso ideal, tu veterinario puede palparlo.</p>', 'observed');
+    }
+    return html;
+  },
+
+  _fullNext(r) {
+    let html = '';
+    if (r.watchNext && r.watchNext.length) {
+      html += this._card('Qué observar el próximo mes', 'calendar', 'primary',
+        '<ol class="nx-list">' + r.watchNext.map((t, i) => '<li><span class="nx-n">' + (i + 1) + '</span><span>' + sanitize(t) + '</span></li>').join('') + '</ol>', '');
+    }
+    if (r.nextPhoto) {
+      html += '<section class="rep-card rep-card--tip"><header class="rep-head">' + Icon.badge('camera', 'primary', 18) + '<h4 class="rep-title">Para la próxima foto</h4></header>' +
+        '<p class="rep-p">' + sanitize(r.nextPhoto) + '</p>' +
+        '<button class="h2-btn-soft rep-tip-btn" onclick="closeModal(); setTimeout(() => GrowthAI.photoOfMonth(), 320)">' + Icon.get('camera', 16) + ' Tomar foto del mes</button></section>';
+    }
+    return html;
   },
 
   // Línea corta para el reporte compartible
@@ -836,6 +994,7 @@ const GrowthAI = {
       '<div class="rep-hero-top">' + this._chip(st.label, st.tone, st.icon) +
         (r.confidence ? this._chip(confMap[r.confidence], confTone[r.confidence]) : '') + '</div>' +
       '<div class="rep-months">' + Icon.get('calendar', 15) + ' ' + (solo ? sanitize(this.monthTitle(monthKey)) + ' · foto actual' : sanitize(this.monthTitle(prevKey)) + ' → ' + sanitize(this.monthTitle(monthKey))) + '</div>' +
+      (!solo && r.ctx && r.ctx.gap ? '<div class="rep-gap">' + Icon.get('clock', 14) + ' ' + sanitize(r.ctx.gap) + ' entre fotos</div>' : '') +
       (solo ? '<p class="rep-muted">Sin una foto anterior no se puede saber cómo ha cambiado. Toma la foto del mes y el próximo mes podrás comparar.</p>' : '') +
       (r.summary ? '<p class="rep-summary">' + sanitize(r.summary) + '</p>' : '') +
       (r.growthStatus === 'No concluyente' && r.photoQuality && r.photoQuality.notes ? '<p class="rep-muted">' + sanitize(r.photoQuality.notes) + '</p>' : '') +
@@ -881,9 +1040,13 @@ const GrowthAI = {
     const recs = r.recommendations.length
       ? this._card('Recomendaciones', 'note', 'primary', '<ul class="rep-list">' + r.recommendations.map(t => '<li>' + sanitize(t) + '</li>').join('') + '</ul>', '') : '';
 
+    const full = !!(r.full && r.zones && r.zones.length);
+    const bodyHTML = full
+      ? head + cmp + this._fullSections(r, solo, measured, monthKey, prevKey) + measuredHTML + this._fullObserved(r, solo) + this._fullNext(r) + unknown
+      : head + cmp + observed + measuredHTML + estimate + unknown + concl + recs;
     openModal('Análisis de crecimiento',
-      '<div class="rep" id="growthReport" data-status="' + sanitize(r.growthStatus) + '">' +
-        head + cmp + observed + measuredHTML + estimate + unknown + concl + recs +
+      '<div class="rep' + (full ? ' rep--full' : '') + '" id="growthReport" data-status="' + sanitize(r.growthStatus) + '">' +
+        bodyHTML +
         '<div id="repPrev"></div>' +
         '<div class="rep-disclaimer">' + Icon.get('shield', 18) +
           '<div><strong>Esto no es un diagnóstico.</strong> Lo genera una inteligencia artificial observando fotos y puede equivocarse. ' +
@@ -893,7 +1056,7 @@ const GrowthAI = {
         '<button class="btn-outline btn-full rep-hist" onclick="GrowthAI.showHistory()">' +
           (fromHistory ? Icon.get('chart', 16) + ' Volver al historial' : Icon.get('chart', 16) + ' Ver historial de análisis') + '</button>' +
       '</div>');
-    if (!solo) this._fillPrevious(prevKey, monthKey);
+    if (!solo && !(full && r.ctx && r.ctx.prev && r.vsPrevious)) this._fillPrevious(prevKey, monthKey);
   },
 
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
