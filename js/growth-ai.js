@@ -56,7 +56,10 @@ const GrowthAI = {
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // ▶️ ANALIZAR UN MES CONTRA EL ANTERIOR
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  async analyze(monthKey, prevKey) {
+  // Estado actual con las fotos de un solo mes (sin comparar)
+  analyzeSingle(monthKey) { return this.analyze(monthKey, null, true); },
+
+  async analyze(monthKey, prevKey, single) {
     if (!PET_ID || !Profile.data) {
       showToast('Primero configura el perfil de tu mascota', 'error');
       return;
@@ -66,8 +69,8 @@ const GrowthAI = {
       this._openProgress(this._current);
       return;
     }
-    const prev = (typeof prevKey === 'string' && /^\d{4}-\d{2}$/.test(prevKey) && prevKey < monthKey) ? prevKey : this._prevKey(monthKey);
-    const run = { monthKey, prevKey: prev, cancelled: false, done: false, xhr: null, stage: null, opts: {} };
+    const prev = single ? null : ((typeof prevKey === 'string' && /^\d{4}-\d{2}$/.test(prevKey) && prevKey < monthKey) ? prevKey : this._prevKey(monthKey));
+    const run = { monthKey, prevKey: prev, single: !!single, cancelled: false, done: false, xhr: null, stage: null, opts: {} };
     this._current = run;
     this._lastMonth = monthKey;
     this._lastPrev = prev;
@@ -80,7 +83,7 @@ const GrowthAI = {
       if (run.cancelled) return;
       if (document.getElementById('studio')) this.studioRefresh();
       if (this._alive()) {
-        this.showResult(out.result, out.monthKey, out.prevKey, false, out);
+        this.showResult(out.result, out.monthKey, out.single ? null : out.prevKey, false, out);
       } else {
         showToast('Análisis de ' + this.monthLabel(out.monthKey) + ' listo. Míralo en el historial.', 'success', 5200);
       }
@@ -97,7 +100,7 @@ const GrowthAI = {
 
   // Reintentar tras un error recuperable
   retry() {
-    if (this._lastMonth) this.analyze(this._lastMonth, this._lastPrev);
+    if (this._lastMonth) this.analyze(this._lastMonth, this._lastPrev, !this._lastPrev);
     else closeModal();
   },
 
@@ -123,9 +126,9 @@ const GrowthAI = {
     const all = await this._ensurePhotos();
     this._check(run);
     const cur  = all.filter(p => this._monthOf(p) === monthKey);
-    const prev = all.filter(p => this._monthOf(p) === prevKey);
+    const prev = run.single ? [] : all.filter(p => this._monthOf(p) === prevKey);
     if (!cur.length)  throw new GrowthError('no-photos', 'No hay fotos en este mes para analizar.');
-    if (!prev.length) throw new GrowthError('no-previous',
+    if (!run.single && !prev.length) throw new GrowthError('no-previous',
       'No hay fotos de ' + this.monthLabel(prevKey) + ' para comparar. Elige otro mes en Growth Studio.');
     const curSel = cur.slice(0, this.MAX_PHOTOS);
     const prevSel = prev.slice(0, this.MAX_PHOTOS);
@@ -138,26 +141,28 @@ const GrowthAI = {
       this._stage(run, 'preparing', { pct: 2 + Math.round(23 * done / total), note: 'Foto ' + done + ' de ' + total });
     };
     const [prevImgs, curImgs] = await Promise.all([
-      this.loadImages(prevSel, tick),
+      run.single ? Promise.resolve([]) : this.loadImages(prevSel, tick),
       this.loadImages(curSel, tick),
     ]);
     this._check(run);
-    if (!prevImgs.length || !curImgs.length) {
+    if ((!run.single && !prevImgs.length) || !curImgs.length) {
       throw new GrowthError('images', 'No se pudieron cargar las fotos. Revisa tu conexión e inténtalo de nuevo.', { retry: true });
     }
 
     // 3. Medidas que registró el dueño (peso/altura), convertidas a kg y cm
-    const measured = await this._measurements(prevKey, monthKey);
+    const measured = await this._measurements(run.single ? '0000-00' : prevKey, monthKey);
     this._check(run);
 
     // 4. Enviar y esperar a la IA (etapas reales)
     const pet = Profile.data;
     const petData = {
       name: pet.name, breed: pet.breed || 'desconocida', sex: pet.sex || 'desconocido',
-      ageMonthsPrev: pet.birthDate ? this.ageInMonthsAt(pet.birthDate, prevKey) : null,
+      ageMonthsPrev: pet.birthDate && !run.single ? this.ageInMonthsAt(pet.birthDate, prevKey) : null,
       ageMonthsCur:  pet.birthDate ? this.ageInMonthsAt(pet.birthDate, monthKey) : null,
     };
-    const body = this.buildRequest(petData, prevImgs.map(i => i.b64), curImgs.map(i => i.b64), monthKey, prevKey, measured);
+    const body = run.single
+      ? this.buildSingleRequest(petData, curImgs.map(i => i.b64), monthKey, measured)
+      : this.buildRequest(petData, prevImgs.map(i => i.b64), curImgs.map(i => i.b64), monthKey, prevKey, measured);
     this._stage(run, 'sending', { pct: 25, note: 'Preparando el envío' });
     const data = await this._post(body, run);
     this._check(run);
@@ -169,10 +174,10 @@ const GrowthAI = {
     const photos = { prev: prevImgs.map(i => i.url), cur: curImgs.map(i => i.url) };
 
     // 6. Guardar en el historial
-    await this.saveAnalysis(monthKey, prevKey, result, photos, measured);
+    await this.saveAnalysis(monthKey, prevKey, result, photos, measured, run.single);
     this._check(run);
     this._stage(run, 'done', { pct: 100 });
-    return { result, monthKey, prevKey, photos, measured };
+    return { result, monthKey, prevKey, photos, measured, single: run.single };
   },
 
   _toError(e) {
@@ -333,7 +338,7 @@ const GrowthAI = {
       if (!date) return;
       const v = canon === 'kg' ? Units.weight(raw, x.unit, 'kg') : Units.height(raw, x.unit, 'cm');
       if (isNaN(v)) return;
-      out.push({ date: String(date).slice(0, 10), v: Math.round(v * 10) / 10 });
+      out.push({ date: String(date).slice(0, 10), v: Math.round(v * 100) / 100 });
     });
     return out.sort((a, b) => a.date.localeCompare(b.date));
   },
@@ -419,6 +424,39 @@ const GrowthAI = {
       contents: [{ parts }],
       generationConfig: { temperature: 0.3, maxOutputTokens: 4000, responseMimeType: 'application/json' },
     };
+  },
+
+  // Una sola foto: describe el estado actual y explica que sin una foto anterior no hay evolución
+  buildSingleRequest(pet, curB64, monthKey, measured) {
+    const mCur = this.monthLabel(monthKey);
+    const line = (arr, unit) => arr.map(r => '  · ' + r.date + ': ' + r.v + ' ' + unit).join('\n');
+    let medidas = 'No hay peso ni altura registrados este mes. No inventes ninguna medida.';
+    if (this._hasMeasures(measured)) {
+      medidas = '';
+      if (measured.weightSeries.length) medidas += '- Peso (kg):\n' + line(measured.weightSeries, 'kg') + '\n';
+      if (measured.heightSeries.length) medidas += '- Altura a la cruz (cm):\n' + line(measured.heightSeries, 'cm') + '\n';
+      medidas = medidas.trim();
+    }
+    const promptText = 'Eres un asistente de seguimiento de crecimiento canino. Te muestro fotografías de UN SOLO momento (' + mCur + ') del mismo perro. Describe SOLO lo que se puede ver hoy. No hay fotos anteriores, así que NO puedes hablar de evolución ni de cambios en el tiempo. No eres veterinario y no emites diagnósticos.\n\n' +
+'DATOS DEL PERRO (los dio el dueño):\n- Nombre: ' + pet.name + '\n- Raza: ' + pet.breed + '\n- Sexo: ' + pet.sex + '\n' +
+'- Edad en ' + mCur + ': ' + (pet.ageMonthsCur == null ? 'desconocida' : pet.ageMonthsCur + ' meses') + '\n\n' +
+'MEDIDAS REGISTRADAS POR EL DUEÑO (datos MEDIDOS; no los cambies):\n' + medidas + '\n\n' +
+'REGLAS ESTRICTAS:\n1. NO diagnostiques enfermedades ni sugieras causas médicas.\n2. NO uses porcentajes ni puntajes.\n' +
+'3. "visualChanges" debe ser una lista VACÍA: sin foto anterior no hay cambios que comparar.\n' +
+'4. "growthStatus" debe ser "No concluyente".\n' +
+'5. En "cannotDetermine" incluye que la evolución en el tiempo no se puede saber sin una foto anterior.\n' +
+'6. "photoQuality.notes": di si la foto sirve como referencia para comparar el próximo mes (de lado, cuerpo completo, buena luz) y qué mejorar.\n' +
+'7. No inventes medidas. Tono objetivo y amable. Escribe en español.\n\n' +
+'Responde ÚNICAMENTE con un objeto JSON válido (sin markdown) con esta estructura exacta:\n' +
+'{\n  "summary": "1 a 2 frases sobre su aspecto actual",\n  "growthStatus": "No concluyente",\n  "confidence": "alta|media|baja",\n' +
+'  "photoQuality": { "comparable": false, "notes": "si sirve como referencia y qué mejorar" },\n  "visualChanges": [],\n' +
+'  "proportions": "proporciones corporales observadas",\n  "muscle": "desarrollo muscular observado",\n  "coat": "pelaje observado",\n' +
+'  "measurementsNote": "cómo se relacionan las medidas registradas con lo que se ve (vacío si no hay)",\n' +
+'  "estimates": [ { "item": "qué se estima", "value": "estimación cualitativa", "basis": "en qué te basas" } ],\n' +
+'  "cannotDetermine": ["lo que no se puede saber con esta foto"],\n  "conclusions": ["conclusión 1"],\n  "recommendations": ["recomendación 1"]\n}';
+    const parts = [{ text: promptText }, { text: '\n=== FOTOS DE ' + mCur.toUpperCase() + ' ===' }];
+    curB64.forEach(b64 => parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } }));
+    return { contents: [{ parts }], generationConfig: { temperature: 0.3, maxOutputTokens: 4000, responseMimeType: 'application/json' } };
   },
 
   // Envío por XHR: así el progreso de subida es real (fetch no lo expone).
@@ -637,12 +675,13 @@ const GrowthAI = {
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // 💾 HISTORIAL
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  async saveAnalysis(monthKey, prevKey, result, photos, measured) {
+  async saveAnalysis(monthKey, prevKey, result, photos, measured, single) {
     try {
       const ref = await subRef('growthAnalysis').add({
         schema: 2,
         month: monthKey,
-        previousMonth: prevKey,
+        previousMonth: prevKey || '',
+        single: !!single,
         growthStatus: result.growthStatus,
         confidence: result.confidence || '',
         summary: result.summary || '',
@@ -700,7 +739,7 @@ const GrowthAI = {
   measuredCard(m, monthKey, prevKey, note) {
     if (!this._hasMeasures(m)) {
       return this._card('Medidas registradas', 'ruler', 'info',
-        '<p class="rep-muted">No hay peso ni altura registrados en ' + sanitize(this.monthLabel(prevKey)) + ' ni en ' + sanitize(this.monthLabel(monthKey)) +
+        '<p class="rep-muted">No hay peso ni altura registrados en ' + (prevKey === monthKey ? sanitize(this.monthLabel(monthKey)) : sanitize(this.monthLabel(prevKey)) + ' ni en ' + sanitize(this.monthLabel(monthKey))) +
         '. Si los registras, aparecerán aquí como datos medidos.</p>', 'measured');
     }
     const row = (label, kind, pair) => {
@@ -773,7 +812,8 @@ const GrowthAI = {
     this._clearWait();
     extra = extra || {};
     r = r && r.schema === 2 ? r : this.fromLegacy(r || {});
-    const st = this.status(r.growthStatus);
+    const solo = !prevKey;
+    const st = solo ? { label: 'Estado actual', tone: 'info', icon: 'camera', hex: '#60A5FA' } : this.status(r.growthStatus);
     const measured = extra.measured || null;
     this._cmpPrevKey = prevKey; this._cmpCurKey = monthKey;
 
@@ -786,7 +826,7 @@ const GrowthAI = {
       ShareReport.remember({
         statusLabel: st.label, statusHex: st.hex, confidence: r.confidence || '',
         summary: r.summary || '',
-        monthLabel: this.monthLabel(prevKey) + ' → ' + this.monthLabel(monthKey),
+        monthLabel: solo ? this.monthLabel(monthKey) : this.monthLabel(prevKey) + ' → ' + this.monthLabel(monthKey),
         measuredLine: this._measuredLine(measured), photoCount,
       });
     }
@@ -795,7 +835,8 @@ const GrowthAI = {
     const head = '<section class="rep-hero">' +
       '<div class="rep-hero-top">' + this._chip(st.label, st.tone, st.icon) +
         (r.confidence ? this._chip(confMap[r.confidence], confTone[r.confidence]) : '') + '</div>' +
-      '<div class="rep-months">' + Icon.get('calendar', 15) + ' ' + sanitize(this.monthTitle(prevKey)) + ' → ' + sanitize(this.monthTitle(monthKey)) + '</div>' +
+      '<div class="rep-months">' + Icon.get('calendar', 15) + ' ' + (solo ? sanitize(this.monthTitle(monthKey)) + ' · foto actual' : sanitize(this.monthTitle(prevKey)) + ' → ' + sanitize(this.monthTitle(monthKey))) + '</div>' +
+      (solo ? '<p class="rep-muted">Sin una foto anterior no se puede saber cómo ha cambiado. Toma la foto del mes y el próximo mes podrás comparar.</p>' : '') +
       (r.summary ? '<p class="rep-summary">' + sanitize(r.summary) + '</p>' : '') +
       (r.growthStatus === 'No concluyente' && r.photoQuality && r.photoQuality.notes ? '<p class="rep-muted">' + sanitize(r.photoQuality.notes) + '</p>' : '') +
       (r.legacy ? '<p class="rep-legacy">' + Icon.get('info', 14) + ' Este análisis se hizo con una versión anterior de PupCare. Ya no se muestran las cifras aproximadas que incluía, porque eran estimaciones visuales y no mediciones.</p>' : '') +
@@ -817,7 +858,7 @@ const GrowthAI = {
 
     // 4. Medido
     // Los análisis de la versión anterior no guardaron medidas: no se muestra una tarjeta vacía engañosa
-    const measuredHTML = measured ? this.measuredCard(measured, monthKey, prevKey, r.measurementsNote) : '';
+    const measuredHTML = measured ? this.measuredCard(measured, monthKey, prevKey || monthKey, r.measurementsNote) : '';
 
     // 5. Estimado
     const estimate = r.estimates.length
@@ -852,7 +893,7 @@ const GrowthAI = {
         '<button class="btn-outline btn-full rep-hist" onclick="GrowthAI.showHistory()">' +
           (fromHistory ? Icon.get('chart', 16) + ' Volver al historial' : Icon.get('chart', 16) + ' Ver historial de análisis') + '</button>' +
       '</div>');
-    this._fillPrevious(prevKey, monthKey);
+    if (!solo) this._fillPrevious(prevKey, monthKey);
   },
 
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -935,7 +976,7 @@ const GrowthAI = {
       try { raw = a.fullResult ? JSON.parse(a.fullResult) : null; } catch (e) { raw = null; }
       if (!raw) { this.showError(new GrowthError('missing', 'Este análisis no tiene datos completos.')); return; }
       const result = raw.schema === 2 ? this.normalizeResult(raw) : this.fromLegacy(raw);
-      this.showResult(result, a.month, a.previousMonth || this._prevKey(a.month), true, { photos: a.photos, measured: a.measured });
+      this.showResult(result, a.month, a.single ? null : (a.previousMonth || this._prevKey(a.month)), true, { photos: a.photos, measured: a.measured });
     } catch (e) {
       console.error(e);
       this.showError(new GrowthError('network', 'No se pudo abrir el análisis. Revisa tu conexión.', { retry: false }));
@@ -1050,6 +1091,7 @@ const GrowthAI = {
       if (typeof lockBodyScroll === 'function') lockBodyScroll();
       this._studioKey = (e) => {
         if (e.key !== 'Escape' || document.getElementById('modal').style.display === 'flex') return;
+        if (document.getElementById('gsCam')) { this.closeCamera(); return; }
         if (this._studioView === 'compare') this.studioHome(); else this.closeStudio();
       };
       document.addEventListener('keydown', this._studioKey);
@@ -1060,6 +1102,7 @@ const GrowthAI = {
   },
 
   closeStudio() {
+    this.closeCamera();
     const el = document.getElementById('studio');
     if (el) { el.remove(); if (typeof unlockBodyScroll === 'function') unlockBodyScroll(); }
     document.body.classList.remove('studio-open');
@@ -1121,11 +1164,40 @@ const GrowthAI = {
       stat('Fotos', String(st.photoCount), st.months.length ? 'en ' + st.months.length + (st.months.length === 1 ? ' mes' : ' meses') : 'Ninguna aún') +
     '</div><p class="gs-note">' + Icon.get('ruler', 13) + ' Medidas que tú registraste</p>';
 
+    // Foto del mes (+ recordatorio mensual)
+    const mesAct = localISO().slice(0, 7);
+    const hecha = st.months.some(m => m.key === mesAct);
+    const nombreMes = this.monthTitle(mesAct).replace(/ de \d{4}$/, '').toLowerCase();
+    const reminderOn = !!pet.growthReminder;
+    const fotoMes = '<section class="gs-month">' +
+      '<div class="gs-month-top"><span class="gs-month-ic' + (hecha ? ' is-done' : '') + '">' + Icon.get(hecha ? 'check' : 'camera', 22) + '</span>' +
+        '<div class="gs-month-info"><b>' + (hecha ? 'Foto de ' + nombreMes + ' lista' : 'Toca la foto de ' + nombreMes) + '</b>' +
+        '<span>' + (hecha ? 'Puedes tomar otra si quieres mejorarla.' : 'Misma pose y distancia cada mes = comparaciones más precisas.') + '</span></div></div>' +
+      '<button class="' + (hecha ? 'h2-btn-soft' : 'btn-primary') + ' gs-month-btn" onclick="GrowthAI.photoOfMonth()">' + Icon.get('camera', 18) + ' Tomar foto del mes</button>' +
+      '<label class="gs-switch"><input type="checkbox" ' + (reminderOn ? 'checked' : '') + ' onchange="GrowthAI.setReminder(this.checked)"><span class="gs-switch-ui" aria-hidden="true"></span>' +
+        '<span class="gs-switch-txt">Recordarme cada mes<small>' + (reminderOn ? 'Aparece en Próximamente cuando toque' : 'Una tarea "Foto y peso del mes"') + '</small></span></label>' +
+    '</section>';
+
+    // Evolución entre análisis (solo comparaciones, del más viejo al más nuevo)
+    const comps = st.analyses.filter(a => !a.single).slice(0, 6).reverse();
+    const evo = comps.length >= 2 ? '<section class="gs-sec"><div class="gs-sec-head"><h2>Evolución de los análisis</h2></div>' +
+      '<div class="gs-evo">' + comps.map(a => {
+        const s = this.status(a.growthStatus);
+        return '<button class="gs-evo-node" onclick="GrowthAI.viewSaved(\'' + Safe.id(a.id) + '\')">' +
+          '<span class="gs-evo-dot" style="background:' + s.hex + '"></span>' +
+          '<span class="gs-evo-m">' + sanitize(this.monthTitle(a.month).replace(/ de \d{4}$/, '').slice(0, 3)) + '</span>' +
+          '<span class="gs-evo-s">' + sanitize(s.label.replace('Crecimiento ', '')) + '</span>' +
+          (a.confidence ? '<span class="gs-evo-c">' + sanitize(a.confidence) + '</span>' : '') + '</button>';
+      }).join('') + '</div></section>' : '';
+
     // Botón principal (o guía si faltan fotos)
     const puede = st.months.length >= 2;
     const cta = puede
       ? '<button class="gs-cta" onclick="GrowthAI.studioCompare()">' + Icon.get('sparkles', 22) + ' Analizar evolución con IA</button>' +
         '<p class="gs-cta-sub">Compara sus fotografías y descubre los cambios visibles en su desarrollo.</p>'
+      : st.months.length === 1
+      ? '<button class="gs-cta" onclick="GrowthAI.analyzeSingle(\'' + Safe.id(st.months[0].key) + '\')">' + Icon.get('sparkles', 22) + ' Analizar su foto actual</button>' +
+        '<p class="gs-cta-sub">Con fotos de un solo mes, la IA describe cómo se ve hoy. Para ver su evolución, toma la foto del mes que viene.</p>'
       : '<div class="gs-start">' +
           '<h3>' + (st.months.length ? 'Falta una foto de otro mes' : 'Empieza su historia') + '</h3>' +
           '<p>' + (st.months.length
@@ -1153,12 +1225,12 @@ const GrowthAI = {
     const prevs = st.analyses.length ? '<section class="gs-sec"><div class="gs-sec-head"><h2>Análisis anteriores</h2>' +
         (st.analyses.length > 3 ? '<button class="h2-link" onclick="GrowthAI.showHistory()">Ver todos</button>' : '') + '</div><ul class="h2-list">' +
         st.analyses.slice(0, 3).map(a => {
-          const s = this.status(a.growthStatus);
+          const s = a.single ? { label: 'Estado actual' } : this.status(a.growthStatus);
           const d = a.createdAt && a.createdAt.toDate ? a.createdAt.toDate() : null;
           const conf = a.confidence ? ' · confianza ' + sanitize(a.confidence) : '';
           return '<li><button class="h2-row" onclick="GrowthAI.viewSaved(\'' + Safe.id(a.id) + '\')">' +
             '<span class="h2-row-date">' + (d ? '<b>' + d.getDate() + '</b><span>' + MES[d.getMonth()] + '</span>' : '<b>—</b>') + '</span>' +
-            '<span class="h2-row-main"><span class="h2-row-title">' + sanitize(this.monthTitle(a.previousMonth || this._prevKey(a.month)).replace(/ de \d{4}$/, '')) + ' → ' + sanitize(this.monthTitle(a.month).replace(/ de \d{4}$/, '')) + '</span>' +
+            '<span class="h2-row-main"><span class="h2-row-title">' + (a.single ? 'Foto de ' + sanitize(this.monthTitle(a.month).replace(/ de \d{4}$/, '').toLowerCase()) : sanitize(this.monthTitle(a.previousMonth || this._prevKey(a.month)).replace(/ de \d{4}$/, '')) + ' → ' + sanitize(this.monthTitle(a.month).replace(/ de \d{4}$/, ''))) + '</span>' +
             '<span class="h2-row-sub">' + sanitize(s.label) + conf + '</span></span>' +
             '<span class="h2-row-go">' + Icon.get('chevronRight', 18) + '</span></button></li>';
         }).join('') + '</ul></section>' : '';
@@ -1178,9 +1250,208 @@ const GrowthAI = {
           '<h1 class="gs-name">' + sanitize(pet.name || 'Tu mascota') + '</h1>' +
           '<p class="gs-sub">' + (age ? sanitize(age) + ' · ' : '') + 'Descubre cómo evoluciona tu mejor amigo</p></div>' +
       '</section>' +
-      '<div class="gs-pad">' + stats + '<div class="gs-cta-wrap">' + cta + '</div></div>' +
-      story + '<div class="gs-pad">' + prevs + tips + '</div>';
+      '<div class="gs-pad">' + stats + '<div class="gs-cta-wrap">' + cta + '</div>' + fotoMes + '</div>' +
+      story + '<div class="gs-pad">' + evo + prevs + tips + '</div>';
     el.scrollTop = 0;
+  },
+
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // FOTO DEL MES (guiada) + RECORDATORIO MENSUAL
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  _cam: null,   // { stream, ghost, file, url }
+
+  _lastPhotoUrl() {
+    const st = this._st;
+    if (!st || !st.months.length) return '';
+    const mesAct = localISO().slice(0, 7);
+    const antes = st.months.filter(m => m.key < mesAct);
+    const m = antes.length ? antes[antes.length - 1] : st.months[st.months.length - 1];
+    return m.photos[0] || '';
+  },
+
+  async photoOfMonth() {
+    this.closeCamera();
+    const ghost = this._lastPhotoUrl();
+    const layer = document.createElement('div');
+    layer.id = 'gsCam';
+    layer.className = 'gs-cam';
+    layer.setAttribute('role', 'dialog');
+    layer.setAttribute('aria-label', 'Foto del mes');
+    layer.innerHTML =
+      '<div class="gs-cam-stage">' +
+        '<video id="gsVideo" playsinline muted autoplay></video>' +
+        (ghost ? '<img id="gsGhost" class="gs-ghost" src="' + Safe.url(optimizedUrl(ghost, 900)) + '" alt="">' : '') +
+        '<div class="gs-guides" aria-hidden="true"><span></span><span></span></div>' +
+        '<div class="gs-cam-msg" id="gsCamMsg">Abriendo la cámara…</div>' +
+      '</div>' +
+      '<div class="gs-cam-top">' +
+        '<button class="gs-back" onclick="GrowthAI.closeCamera()" aria-label="Cerrar cámara">' + Icon.get('close', 20) + '</button>' +
+        (ghost ? '<button class="gs-pill" id="gsGhostBtn" aria-pressed="true" onclick="GrowthAI.toggleGhost()">' + Icon.get('compare', 16) + ' Guía: foto anterior</button>' : '') +
+      '</div>' +
+      '<div class="gs-cam-bottom">' +
+        '<p class="gs-cam-tip">' + (ghost ? 'Alinea a ' + sanitize((Profile.data || {}).name || 'tu mascota') + ' con la foto anterior: de lado, cuerpo completo, misma distancia.' : 'De lado, cuerpo completo y con buena luz.') + '</p>' +
+        '<div class="gs-cam-row">' +
+          '<button class="gs-cam-alt" onclick="document.getElementById(\'gsFile\').click()" aria-label="Elegir de la galería">' + Icon.get('image', 22) + '</button>' +
+          '<button class="gs-shutter" id="gsShutter" onclick="GrowthAI.capture()" aria-label="Tomar foto" disabled></button>' +
+          '<span class="gs-cam-alt" aria-hidden="true"></span>' +
+        '</div>' +
+      '</div>' +
+      '<input type="file" id="gsFile" accept="image/*" capture="environment" style="display:none" onchange="GrowthAI._pickedFile(event)">';
+    document.body.appendChild(layer);
+    if (typeof lockBodyScroll === 'function') lockBodyScroll();
+    this._cam = { stream: null, ghost: !!ghost };
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('sin cámara');
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1600 }, height: { ideal: 1200 } }, audio: false });
+      if (!document.getElementById('gsCam')) { stream.getTracks().forEach(t => t.stop()); return; }
+      this._cam.stream = stream;
+      const v = document.getElementById('gsVideo');
+      v.srcObject = stream;
+      try { await v.play(); } catch (e) { /* algunos navegadores ya reproducen solos */ }
+      document.getElementById('gsCamMsg').style.display = 'none';
+      document.getElementById('gsShutter').disabled = false;
+    } catch (e) {
+      const msg = document.getElementById('gsCamMsg');
+      if (msg) msg.innerHTML = 'No se pudo abrir la cámara aquí.<br><button class="btn-primary" onclick="document.getElementById(\'gsFile\').click()">' + Icon.get('camera', 18) + ' Usar la cámara del teléfono</button>';
+    }
+  },
+
+  toggleGhost() {
+    const g = document.getElementById('gsGhost'), b = document.getElementById('gsGhostBtn');
+    if (!g || !b) return;
+    const on = g.style.display === 'none';
+    g.style.display = on ? '' : 'none';
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.classList.toggle('is-off', !on);
+  },
+
+  _stopStream() {
+    if (this._cam && this._cam.stream) { this._cam.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* nada */ } }); this._cam.stream = null; }
+  },
+
+  closeCamera() {
+    this._stopStream();
+    const el = document.getElementById('gsCam');
+    if (el) { el.remove(); if (typeof unlockBodyScroll === 'function') unlockBodyScroll(); }
+    if (this._cam && this._cam.url) { try { URL.revokeObjectURL(this._cam.url); } catch (e) { /* nada */ } }
+    this._cam = null;
+  },
+
+  capture() {
+    const v = document.getElementById('gsVideo');
+    if (!v || !v.videoWidth) return;
+    const c = document.createElement('canvas');
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    c.toBlob((blob) => {
+      if (!blob) { showToast('No se pudo tomar la foto', 'error'); return; }
+      this._review(new File([blob], 'foto-del-mes.jpg', { type: 'image/jpeg' }));
+    }, 'image/jpeg', 0.92);
+  },
+
+  _pickedFile(e) {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (!f.type.startsWith('image/')) { showToast('Selecciona una imagen válida', 'error'); return; }
+    this._review(f);
+  },
+
+  // Revisar la foto + peso de hoy (opcional) y guardar
+  _review(file) {
+    this._stopStream();
+    const el = document.getElementById('gsCam');
+    if (!el || !this._cam) return;
+    if (this._cam.url) { try { URL.revokeObjectURL(this._cam.url); } catch (e) { /* nada */ } }
+    this._cam.file = file;
+    this._cam.url = URL.createObjectURL(file);
+    const pet = Profile.data || {};
+    const unit = pet.weightUnit === 'lb' ? 'lb' : 'kg';
+    const ghost = this._lastPhotoUrl();
+    el.classList.add('is-review');
+    el.innerHTML =
+      '<div class="gs-pad gs-review">' +
+        '<header class="gs-bar"><button class="gs-back" onclick="GrowthAI.photoOfMonth()" aria-label="Repetir foto">' + Icon.get('arrowLeft', 20) + '</button><h1>Foto del mes</h1></header>' +
+        (ghost
+          ? Compare.html({ before: { url: optimizedUrl(ghost, 900), label: 'Anterior' }, after: { url: this._cam.url, label: 'Hoy' } })
+          : '<img class="gs-review-img" src="' + this._cam.url + '" alt="Foto de hoy">') +
+        '<div class="field"><label for="gsWeight">Peso de hoy (opcional)</label>' +
+          '<div class="gs-weight"><input type="number" id="gsWeight" inputmode="decimal" min="0" step="0.1" placeholder="Ej: ' + (unit === 'lb' ? '69' : '31.3') + '">' +
+          '<select id="gsUnit" aria-label="Unidad"><option value="kg"' + (unit === 'kg' ? ' selected' : '') + '>kg</option><option value="lb"' + (unit === 'lb' ? ' selected' : '') + '>lb</option></select></div>' +
+          '<p class="gs-note">Con el peso del mismo día, la IA puede relacionar lo que ve con datos reales.</p></div>' +
+        '<div class="gs-review-actions">' +
+          '<button class="h2-btn-soft" onclick="GrowthAI.photoOfMonth()">Repetir</button>' +
+          '<button class="btn-primary" onclick="GrowthAI.saveMonthPhoto()">' + Icon.get('check', 18) + ' Guardar</button>' +
+        '</div>' +
+      '</div>';
+  },
+
+  async saveMonthPhoto() {
+    const cam = this._cam;
+    if (!cam || !cam.file) return;
+    const wVal = parseFloat((document.getElementById('gsWeight') || {}).value);
+    const wUnit = (document.getElementById('gsUnit') || {}).value || 'kg';
+    if ((document.getElementById('gsWeight') || {}).value && !(wVal > 0)) { markInvalid('gsWeight', 'Escribe un peso válido o déjalo vacío'); return; }
+    showLoading(true);
+    try {
+      const url = await uploadToCloudinary(cam.file);
+      const hoy = today();
+      if (typeof invalidateCache === 'function') invalidateCache('photos');
+      await subRef('photos').add({ url, caption: 'Foto del mes', date: hoy, guided: true, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+      if (wVal > 0) {
+        await subRef('weightHistory').add({ weight: wVal, unit: wUnit, date: hoy, recordedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        await petRef().update({ currentWeight: wVal, weightUnit: wUnit });
+        Profile.data = Object.assign({}, Profile.data, { currentWeight: wVal, weightUnit: wUnit });
+      }
+      if (typeof Album !== 'undefined') Album.photos = [];
+      await this._renewReminder();
+      this.closeCamera();
+      showToast(wVal > 0 ? 'Foto y peso del mes guardados' : 'Foto del mes guardada', 'success');
+      if (document.getElementById('studio')) await this.studioRefresh();
+    } catch (e) {
+      console.error(e);
+      showToast('No se pudo guardar la foto. Revisa tu conexión.', 'error');
+    } finally { showLoading(false); }
+  },
+
+  // Recordatorio mensual: una tarea "Foto y peso del mes" que se renueva al tomar la foto
+  REMINDER_TYPE: 'Foto y peso del mes',
+  async _openReminders() {
+    const snap = await subRef('tasks').where('auto', '==', 'growth').get();
+    return snap.docs.filter(d => d.data().completed !== true);
+  },
+  _nextMonthDate() {
+    const d = new Date(); d.setMonth(d.getMonth() + 1); d.setDate(Math.min(d.getDate(), 28));
+    return localISO(d);
+  },
+  async _renewReminder() {
+    if (!(Profile.data && Profile.data.growthReminder)) return;
+    try {
+      const abiertas = await this._openReminders();
+      for (const d of abiertas) await d.ref.update({ completed: true, completedAt: firebase.firestore.FieldValue.serverTimestamp() });
+      await subRef('tasks').add({ type: this.REMINDER_TYPE, dueDate: this._nextMonthDate(), priority: 'media', notes: 'Growth Studio: misma pose y distancia que el mes anterior.', completed: false, auto: 'growth', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+      if (typeof invalidateCache === 'function') invalidateCache('tasks');
+    } catch (e) { console.warn('Recordatorio mensual:', e); }
+  },
+  async setReminder(on) {
+    showLoading(true);
+    try {
+      await petRef().update({ growthReminder: !!on });
+      Profile.data = Object.assign({}, Profile.data, { growthReminder: !!on });
+      const abiertas = await this._openReminders();
+      if (on && !abiertas.length) {
+        const mesAct = localISO().slice(0, 7);
+        const hecha = this._st && this._st.months.some(m => m.key === mesAct);
+        await subRef('tasks').add({ type: this.REMINDER_TYPE, dueDate: hecha ? this._nextMonthDate() : today(), priority: 'media', notes: 'Growth Studio: misma pose y distancia que el mes anterior.', completed: false, auto: 'growth', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+      }
+      if (!on) for (const d of abiertas) await d.ref.delete();
+      if (typeof invalidateCache === 'function') invalidateCache('tasks');
+      showToast(on ? 'Te lo recordaremos cada mes' : 'Recordatorio desactivado', on ? 'success' : 'info');
+      this.studioHome();
+    } catch (e) {
+      console.error(e);
+      showToast('No se pudo cambiar el recordatorio', 'error');
+      this.studioHome();
+    } finally { showLoading(false); }
   },
 
   studioPrev(key) {
@@ -1219,6 +1490,7 @@ const GrowthAI = {
       '<div class="h2-hint gs-warn">' + Icon.get('info', 18) + '<span>Si la postura, la distancia o la luz cambian mucho entre fotos, la comparación será menos precisa.</span></div>' +
       '<p class="gs-note">La IA usará hasta ' + this.MAX_PHOTOS + ' fotos de cada mes.</p>' +
       '<button class="gs-cta" onclick="GrowthAI.analyze(\'' + Safe.id(st.cur) + '\',\'' + Safe.id(st.prev) + '\')">' + Icon.get('sparkles', 22) + ' Analizar con IA</button>' +
+      '<button class="gs-link" onclick="GrowthAI.analyzeSingle(\'' + Safe.id(st.cur) + '\')">Analizar solo la foto actual</button>' +
     '</div>';
     el.scrollTop = 0;
   },

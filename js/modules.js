@@ -770,7 +770,6 @@ const Album = {
           return `
             <div class="album-month-header a2-month">
               <span>${label} <small>${photos.length} foto${photos.length === 1 ? '' : 's'}</small></span>
-              ${hasPreviousMonth ? `<button class="a2-ai" onclick="GrowthAI.analyze('${Safe.id(month)}')">${Icon.get('sparkles',15)} Analizar con IA</button>` : ''}
             </div>
             <div class="album-grid${photos.length >= 3 ? ' a2-feature' : ''}">
               ${photos.map(p => `

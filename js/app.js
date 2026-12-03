@@ -122,7 +122,7 @@ function setupPullToRefresh() {
     // Solo si estamos en el tope de la página y no hay overlay abierto
     // (Growth Studio y los modales tienen su propio scroll: ahí no se recarga nada)
     const t = e.target;
-    if (t && t.closest && t.closest('#studio, .modal-overlay, .panel-overlay, .search-overlay')) { pulling = false; return; }
+    if (t && t.closest && t.closest('#studio, #gsCam, .modal-overlay, .panel-overlay, .search-overlay')) { pulling = false; return; }
     if (window.scrollY <= 0 && _scrollLockCount === 0) {
       startY = e.touches[0].clientY;
       pulling = true;
