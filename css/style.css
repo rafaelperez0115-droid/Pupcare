@@ -4911,3 +4911,63 @@ section.gs-sec > .gs-sec-head { padding: 0 20px; }
 .gs-cmp .gs-note { margin: -6px 0 0; }
 
 @media (prefers-reduced-motion: reduce) { .studio { animation: none; } }
+
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   v60 · GROWTH STUDIO: foto del mes, recordatorio, evolución, una sola foto
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.gs-month { margin-top: 18px; padding: 16px; border-radius: 22px; background: var(--card); display: flex; flex-direction: column; gap: 14px; }
+.gs-month-top { display: flex; align-items: center; gap: 14px; }
+.gs-month-ic { width: 46px; height: 46px; flex-shrink: 0; border-radius: 16px; display: grid; place-items: center; color: var(--primary-light); background: rgba(var(--primary-rgb), 0.16); }
+.gs-month-ic.is-done { color: #6EE7B7; background: rgba(var(--success-rgb), 0.14); }
+.gs-month-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gs-month-info b { font-size: 1rem; }
+.gs-month-info span { font-size: 0.82rem; color: var(--text2); line-height: 1.35; }
+.gs-month-btn { width: 100%; min-height: 50px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; }
+.gs-switch { display: flex; align-items: center; gap: 12px; cursor: pointer; min-height: 44px; }
+.gs-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.gs-switch-ui { width: 46px; height: 28px; flex-shrink: 0; border-radius: 14px; background: var(--card2); position: relative; transition: background var(--tr); box-shadow: inset 0 0 0 1px var(--border); }
+.gs-switch-ui::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform var(--tr); }
+.gs-switch input:checked + .gs-switch-ui { background: var(--primary); box-shadow: none; }
+.gs-switch input:checked + .gs-switch-ui::after { transform: translateX(18px); }
+.gs-switch input:focus-visible + .gs-switch-ui { outline: 2px solid var(--primary-light); outline-offset: 2px; }
+.gs-switch-txt { display: flex; flex-direction: column; font-size: 0.92rem; font-weight: 600; }
+.gs-switch-txt small { font-size: 0.76rem; font-weight: 400; color: var(--text2); }
+.gs-link { display: block; width: 100%; padding: 12px 0 0; font-size: 0.9rem; font-weight: 600; color: var(--primary-light); text-align: center; }
+
+.gs-evo { display: flex; align-items: flex-start; overflow-x: auto; scrollbar-width: none; padding: 14px 0 4px; position: relative; }
+.gs-evo::-webkit-scrollbar { display: none; }
+.gs-evo-node { flex: 1 0 72px; display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; color: var(--text); }
+.gs-evo-node::before { content: ''; position: absolute; top: 7px; left: -50%; right: 50%; height: 2px; background: var(--border); z-index: 0; }
+.gs-evo-node:first-child::before { display: none; }
+.gs-evo-dot { width: 16px; height: 16px; border-radius: 50%; position: relative; z-index: 1; box-shadow: 0 0 0 4px var(--bg); }
+.gs-evo-m { font-size: 0.82rem; font-weight: 700; margin-top: 4px; text-transform: capitalize; }
+.gs-evo-s { font-size: 0.72rem; color: var(--text2); text-align: center; line-height: 1.2; text-transform: capitalize; }
+.gs-evo-c { font-size: 0.66rem; color: var(--text3); }
+
+/* Cámara guiada */
+.gs-cam { position: fixed; inset: 0; z-index: 340; background: #000; color: #fff; display: flex; flex-direction: column; }
+.gs-cam-stage { position: absolute; inset: 0; overflow: hidden; }
+.gs-cam-stage video { width: 100%; height: 100%; object-fit: cover; }
+.gs-ghost { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.35; pointer-events: none; }
+.gs-guides span { position: absolute; left: 6%; right: 6%; border-top: 1px dashed rgba(255,255,255,0.45); pointer-events: none; }
+.gs-guides span:first-child { top: 30%; }
+.gs-guides span:last-child { top: 78%; }
+.gs-cam-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 30px; font-size: 0.95rem; color: rgba(255,255,255,0.85); }
+.gs-cam-top { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; z-index: 2; }
+.gs-pill.is-off { opacity: 0.6; }
+.gs-cam-bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 16px 20px calc(22px + var(--safe-b)); background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,0.75) 40%); }
+.gs-cam-tip { margin: 0 0 14px; text-align: center; font-size: 0.86rem; color: rgba(255,255,255,0.9); }
+.gs-cam-row { display: flex; align-items: center; justify-content: space-between; }
+.gs-cam-alt { width: 52px; height: 52px; border-radius: 26px; display: grid; place-items: center; color: #fff; background: rgba(255,255,255,0.14); }
+span.gs-cam-alt { background: none; }
+.gs-shutter { width: 76px; height: 76px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 5px rgba(255,255,255,0.35); }
+.gs-shutter:active { transform: scale(0.94); }
+.gs-shutter:disabled { opacity: 0.4; }
+.gs-cam.is-review { background: var(--bg); overflow-y: auto; }
+.gs-review { display: flex; flex-direction: column; gap: 16px; padding-top: calc(12px + env(safe-area-inset-top, 0px)); padding-bottom: calc(24px + var(--safe-b)); color: var(--text); }
+.gs-review .cmp-dates { display: none; }
+.gs-review-img { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 20px; background: var(--card); }
+.gs-weight { display: grid; grid-template-columns: 1fr 96px; gap: 10px; }
+.gs-review-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+.gs-review-actions button { min-height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; width: 100%; }
