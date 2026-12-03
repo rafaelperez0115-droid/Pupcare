@@ -56,7 +56,7 @@ const GrowthAI = {
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // ▶️ ANALIZAR UN MES CONTRA EL ANTERIOR
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  async analyze(monthKey) {
+  async analyze(monthKey, prevKey) {
     if (!PET_ID || !Profile.data) {
       showToast('Primero configura el perfil de tu mascota', 'error');
       return;
@@ -66,9 +66,11 @@ const GrowthAI = {
       this._openProgress(this._current);
       return;
     }
-    const run = { monthKey, prevKey: this._prevKey(monthKey), cancelled: false, done: false, xhr: null, stage: null, opts: {} };
+    const prev = (typeof prevKey === 'string' && /^\d{4}-\d{2}$/.test(prevKey) && prevKey < monthKey) ? prevKey : this._prevKey(monthKey);
+    const run = { monthKey, prevKey: prev, cancelled: false, done: false, xhr: null, stage: null, opts: {} };
     this._current = run;
     this._lastMonth = monthKey;
+    this._lastPrev = prev;
     this._openProgress(run);
 
     try {
@@ -76,6 +78,7 @@ const GrowthAI = {
       run.done = true;
       this._clearWait();
       if (run.cancelled) return;
+      if (document.getElementById('studio')) this.studioRefresh();
       if (this._alive()) {
         this.showResult(out.result, out.monthKey, out.prevKey, false, out);
       } else {
@@ -94,7 +97,7 @@ const GrowthAI = {
 
   // Reintentar tras un error recuperable
   retry() {
-    if (this._lastMonth) this.analyze(this._lastMonth);
+    if (this._lastMonth) this.analyze(this._lastMonth, this._lastPrev);
     else closeModal();
   },
 
@@ -123,7 +126,7 @@ const GrowthAI = {
     const prev = all.filter(p => this._monthOf(p) === prevKey);
     if (!cur.length)  throw new GrowthError('no-photos', 'No hay fotos en este mes para analizar.');
     if (!prev.length) throw new GrowthError('no-previous',
-      'No hay fotos de ' + this.monthLabel(prevKey) + ' para comparar. El análisis necesita fotos del mes anterior.');
+      'No hay fotos de ' + this.monthLabel(prevKey) + ' para comparar. Elige otro mes en Growth Studio.');
     const curSel = cur.slice(0, this.MAX_PHOTOS);
     const prevSel = prev.slice(0, this.MAX_PHOTOS);
 
@@ -1012,6 +1015,211 @@ const GrowthAI = {
         ? '<ol class="tl-list">' + nodes.join('') + '</ol>'
         : Empty.html({ icon: 'timeline', title: 'Aún no hay momentos', text: 'Sube fotos y registra el peso para ver cómo crece tu mascota mes a mes.', cta: 'Ir al álbum', action: "closeModal();navigate('album')" })) +
     '</div>';
+  },
+
+
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // PUPCARE GROWTH STUDIO
+  // Pantalla completa: portada → antes y ahora → análisis (el informe de siempre).
+  // Solo usa datos reales: fotos del álbum, peso/altura registrados y análisis guardados.
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  _st: null,   // { months:[{key,photos:[url]}], weights, heights, analyses, cur, prev }
+
+  _ageText(months) {
+    if (months == null || isNaN(months)) return '';
+    if (months < 12) return months + (months === 1 ? ' mes' : ' meses');
+    const y = Math.floor(months / 12), r = months % 12;
+    return y + (y === 1 ? ' año' : ' años') + (r ? ' y ' + r + (r === 1 ? ' mes' : ' meses') : '');
+  },
+  _weightIn(key) {   // último peso registrado ESE mes (no se inventan valores entre meses)
+    const w = (this._st.weights || []).filter(r => r.date.slice(0, 7) === key);
+    return w.length ? w[w.length - 1] : null;
+  },
+
+  async openStudio() {
+    if (!PET_ID || !Profile.data) { showToast('Primero configura el perfil de tu mascota', 'error'); return; }
+    let el = document.getElementById('studio');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'studio';
+      el.className = 'studio';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-modal', 'true');
+      el.setAttribute('aria-label', 'PupCare Growth Studio');
+      document.body.appendChild(el);
+      this._studioKey = (e) => {
+        if (e.key !== 'Escape' || document.getElementById('modal').style.display === 'flex') return;
+        if (this._studioView === 'compare') this.studioHome(); else this.closeStudio();
+      };
+      document.addEventListener('keydown', this._studioKey);
+    }
+    document.body.classList.add('studio-open');
+    el.innerHTML = '<div class="gs-loading">' + skeletonList(3) + '</div>';
+    await this.studioRefresh();
+  },
+
+  closeStudio() {
+    const el = document.getElementById('studio');
+    if (el) el.remove();
+    document.body.classList.remove('studio-open');
+    if (this._studioKey) { document.removeEventListener('keydown', this._studioKey); this._studioKey = null; }
+    this._studioView = null;
+  },
+
+  async studioRefresh() {
+    try {
+      const [photos, ws, hs, ans] = await Promise.all([
+        this._fetchPhotos(200),
+        subRef('weightHistory').orderBy('recordedAt', 'asc').get(),
+        subRef('heightHistory').orderBy('recordedAt', 'asc').get().catch(() => ({ docs: [] })),
+        subRef('growthAnalysis').orderBy('month', 'asc').get().catch(() => ({ docs: [] })),
+      ]);
+      const map = {};
+      photos.forEach(p => { const k = this._monthOf(p); if (k) (map[k] = map[k] || []).push(p.url); });
+      const months = Object.keys(map).sort().map(k => ({ key: k, photos: map[k] }));
+      const prevSt = this._st || {};
+      this._st = {
+        months,
+        weights: this._series(ws.docs, 'weight', 'kg'),
+        heights: this._series(hs.docs, 'height', 'cm'),
+        analyses: ans.docs.map(d => Object.assign({ id: d.id }, d.data())).reverse(),
+        photoCount: photos.length,
+        cur: months.length ? months[months.length - 1].key : null,
+        prev: prevSt.prev && map[prevSt.prev] ? prevSt.prev : (months.length > 1 ? months[months.length - 2].key : null),
+      };
+      if (this._studioView === 'compare' && this._st.prev) this.studioCompare(); else this.studioHome();
+    } catch (e) {
+      console.error(e);
+      const el = document.getElementById('studio');
+      if (el) el.innerHTML = '<div class="gs-pad"><button class="gs-back" onclick="GrowthAI.closeStudio()" aria-label="Volver">' + Icon.get('arrowLeft', 20) + '</button>' +
+        '<div class="ai-error"><h4 class="ai-error-title">No se pudo abrir Growth Studio</h4><p class="ai-error-text">Revisa tu conexión e inténtalo de nuevo.</p>' +
+        '<div class="ai-error-actions"><button class="btn-primary btn-full" onclick="GrowthAI.openStudio()">Reintentar</button></div></div></div>';
+    }
+  },
+
+  studioHome() {
+    const el = document.getElementById('studio');
+    if (!el || !this._st) return;
+    this._studioView = 'home';
+    const pet = Profile.data || {};
+    const st = this._st;
+    const last = st.months.length ? st.months[st.months.length - 1] : null;
+    const heroUrl = pet.photoUrl || (last && last.photos[0]) || '';
+    const age = pet.birthDate ? this._ageText(this.ageInMonths(pet.birthDate)) : '';
+
+    // Medidas registradas
+    const w = st.weights, h = st.heights;
+    const wLast = w.length ? w[w.length - 1] : null, wFirst = w.length > 1 ? w[0] : null;
+    const hLast = h.length ? h[h.length - 1] : null;
+    const mesCorto = (d) => new Date(d + 'T00:00:00').toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
+    const stat = (label, val, sub, good) => '<div class="gs-stat"><span class="gs-stat-lab">' + label + '</span><b>' + val + '</b>' +
+      (sub ? '<span class="gs-stat-sub' + (good ? ' is-good' : '') + '">' + sub + '</span>' : '') + '</div>';
+    const stats = '<div class="gs-stats">' +
+      stat('Peso', wLast ? this._fmtM('weight', wLast.v).text : '—', wFirst ? this._delta('weight', wFirst.v, wLast.v) + ' desde ' + mesCorto(wFirst.date) : (wLast ? '1 registro' : 'Sin registros'), !!wFirst) +
+      stat('Altura', hLast ? this._fmtM('height', hLast.v).text : '—', h.length ? h.length + (h.length === 1 ? ' registro' : ' registros') : 'Sin registros') +
+      stat('Fotos', String(st.photoCount), st.months.length ? 'en ' + st.months.length + (st.months.length === 1 ? ' mes' : ' meses') : 'Ninguna aún') +
+    '</div><p class="gs-note">' + Icon.get('ruler', 13) + ' Medidas que tú registraste</p>';
+
+    // Botón principal (o guía si faltan fotos)
+    const puede = st.months.length >= 2;
+    const cta = puede
+      ? '<button class="gs-cta" onclick="GrowthAI.studioCompare()">' + Icon.get('sparkles', 22) + ' Analizar evolución con IA</button>' +
+        '<p class="gs-cta-sub">Compara sus fotografías y descubre los cambios visibles en su desarrollo.</p>'
+      : '<div class="gs-start">' +
+          '<h3>' + (st.months.length ? 'Falta una foto de otro mes' : 'Empieza su historia') + '</h3>' +
+          '<p>' + (st.months.length
+            ? 'Ya hay fotos de ' + sanitize(this.monthLabel(st.months[0].key)) + '. Para ver cómo cambia, la IA necesita fotos de dos meses distintos.'
+            : 'Sube fotos de ' + sanitize(pet.name || 'tu mascota') + ' al álbum. Con fotos de dos meses distintos podrás comparar su evolución.') + '</p>' +
+          '<button class="btn-primary btn-full" onclick="GrowthAI.closeStudio();navigate(\'album\')">' + Icon.get('camera', 18) + ' Ir al álbum</button>' +
+        '</div>';
+
+    // Su historia: un mes = una tarjeta (foto, edad, peso de ese mes)
+    const story = st.months.length ? '<section class="gs-sec"><div class="gs-sec-head"><h2>Su historia</h2>' +
+        '<button class="h2-link" onclick="GrowthAI.showTimeline()">Ver todo</button></div>' +
+        '<div class="gs-story">' + st.months.slice().reverse().map((m, i) => {
+          const wm = this._weightIn(m.key);
+          const ageM = pet.birthDate ? this._ageText(this.ageInMonthsAt(pet.birthDate, m.key)) : '';
+          const sub = [ageM, wm ? this._fmtM('weight', wm.v).text : ''].filter(Boolean).join(' · ');
+          const click = i === 0 || !puede ? '' : ' onclick="GrowthAI.studioPrev(\'' + Safe.id(m.key) + '\')" aria-label="Comparar ' + Safe.attr(this.monthLabel(m.key)) + ' con ahora"';
+          return '<button class="gs-moment' + (i === 0 ? ' is-now' : '') + '"' + click + (i === 0 || !puede ? ' tabindex="-1"' : '') + '>' +
+            '<img src="' + Safe.url(thumbUrl(m.photos[0], 300)) + '" alt="" loading="lazy">' +
+            '<span class="gs-moment-t">' + (i === 0 ? 'Más reciente' : sanitize(this.monthTitle(m.key).replace(/ de \d{4}$/, ''))) + '</span>' +
+            '<span class="gs-moment-s">' + sanitize(sub || this.monthTitle(m.key)) + '</span></button>';
+        }).join('') + '</div></section>' : '';
+
+    // Análisis anteriores
+    const MES = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
+    const prevs = st.analyses.length ? '<section class="gs-sec"><div class="gs-sec-head"><h2>Análisis anteriores</h2>' +
+        (st.analyses.length > 3 ? '<button class="h2-link" onclick="GrowthAI.showHistory()">Ver todos</button>' : '') + '</div><ul class="h2-list">' +
+        st.analyses.slice(0, 3).map(a => {
+          const s = this.status(a.growthStatus);
+          const d = a.createdAt && a.createdAt.toDate ? a.createdAt.toDate() : null;
+          const conf = a.confidence ? ' · confianza ' + sanitize(a.confidence) : '';
+          return '<li><button class="h2-row" onclick="GrowthAI.viewSaved(\'' + Safe.id(a.id) + '\')">' +
+            '<span class="h2-row-date">' + (d ? '<b>' + d.getDate() + '</b><span>' + MES[d.getMonth()] + '</span>' : '<b>—</b>') + '</span>' +
+            '<span class="h2-row-main"><span class="h2-row-title">' + sanitize(this.monthTitle(a.previousMonth || this._prevKey(a.month)).replace(/ de \d{4}$/, '')) + ' → ' + sanitize(this.monthTitle(a.month).replace(/ de \d{4}$/, '')) + '</span>' +
+            '<span class="h2-row-sub">' + sanitize(s.label) + conf + '</span></span>' +
+            '<span class="h2-row-go">' + Icon.get('chevronRight', 18) + '</span></button></li>';
+        }).join('') + '</ul></section>' : '';
+
+    const tips = '<section class="gs-tips"><h3>Para un buen análisis</h3><ol>' +
+      '<li><span>1</span>Una foto de antes y una de ahora</li>' +
+      '<li><span>2</span>De lado, a la misma distancia y con buena luz</li>' +
+      '<li><span>3</span>Opcional: su peso y altura de esos meses</li></ol></section>';
+
+    el.innerHTML =
+      '<section class="gs-hero">' +
+        (heroUrl ? '<img class="gs-hero-img" src="' + Safe.url(optimizedUrl(heroUrl, 900)) + '" alt="">' : '<div class="gs-hero-paw">' + Icon.get('paw', 90) + '</div>') +
+        '<div class="gs-hero-shade"></div>' +
+        '<div class="gs-hero-top"><button class="gs-back" onclick="GrowthAI.closeStudio()" aria-label="Cerrar Growth Studio">' + Icon.get('arrowLeft', 20) + '</button>' +
+          '<button class="gs-pill" onclick="GrowthAI.showTimeline()">' + Icon.get('timeline', 16) + ' Expediente</button></div>' +
+        '<div class="gs-hero-body"><span class="gs-kicker">PUPCARE GROWTH STUDIO</span>' +
+          '<h1 class="gs-name">' + sanitize(pet.name || 'Tu mascota') + '</h1>' +
+          '<p class="gs-sub">' + (age ? sanitize(age) + ' · ' : '') + 'Descubre cómo evoluciona tu mejor amigo</p></div>' +
+      '</section>' +
+      '<div class="gs-pad">' + stats + '<div class="gs-cta-wrap">' + cta + '</div></div>' +
+      story + '<div class="gs-pad">' + prevs + tips + '</div>';
+    el.scrollTop = 0;
+  },
+
+  studioPrev(key) {
+    if (!this._st || !this._st.months.some(m => m.key === key) || key === this._st.cur) return;
+    this._st.prev = key;
+    this.studioCompare();
+  },
+
+  // Antes y ahora: el comparador de siempre (deslizar / lado a lado) con fecha, edad y peso de cada mes
+  studioCompare() {
+    const el = document.getElementById('studio');
+    const st = this._st;
+    if (!el || !st || !st.cur || !st.prev) return;
+    this._studioView = 'compare';
+    const pet = Profile.data || {};
+    const mCur = st.months.find(m => m.key === st.cur), mPrev = st.months.find(m => m.key === st.prev);
+    if (!mCur || !mPrev) { this.studioHome(); return; }
+    const side = (label, m) => {
+      const ageM = pet.birthDate ? this._ageText(this.ageInMonthsAt(pet.birthDate, m.key)) : '';
+      const wm = this._weightIn(m.key);
+      return '<div class="gs-side"><span class="gs-side-lab">' + label + ' · ' + sanitize(this.monthTitle(m.key).replace(' de ', ' ')) + '</span>' +
+        (ageM ? '<b>' + sanitize(ageM) + '</b>' : '') +
+        '<span class="gs-side-sub">' + (wm ? this._fmtM('weight', wm.v).text + ' registrado' : 'Sin peso registrado ese mes') + '</span></div>';
+    };
+    const otros = st.months.filter(m => m.key < st.cur).slice().reverse();
+    el.innerHTML = '<div class="gs-pad gs-cmp">' +
+      '<header class="gs-bar"><button class="gs-back" onclick="GrowthAI.studioHome()" aria-label="Volver a la portada">' + Icon.get('arrowLeft', 20) + '</button><h1>Antes y ahora</h1></header>' +
+      Compare.html({
+        before: { url: optimizedUrl(mPrev.photos[0], 900), label: 'Antes', date: this.monthTitle(mPrev.key) },
+        after:  { url: optimizedUrl(mCur.photos[0], 900),  label: 'Ahora', date: this.monthTitle(mCur.key) },
+      }) +
+      '<div class="gs-sides">' + side('Antes', mPrev) + side('Ahora', mCur) + '</div>' +
+      (otros.length > 1 ? '<div class="gs-pick"><span>Comparar con</span><div class="gs-chips">' + otros.map(m =>
+        '<button class="gs-chip' + (m.key === st.prev ? ' active' : '') + '" aria-pressed="' + (m.key === st.prev) + '" onclick="GrowthAI.studioPrev(\'' + Safe.id(m.key) + '\')">' +
+        sanitize(this.monthTitle(m.key).replace(' de ', ' ')) + '</button>').join('') + '</div></div>' : '') +
+      '<div class="h2-hint gs-warn">' + Icon.get('info', 18) + '<span>Si la postura, la distancia o la luz cambian mucho entre fotos, la comparación será menos precisa.</span></div>' +
+      '<p class="gs-note">La IA usará hasta ' + this.MAX_PHOTOS + ' fotos de cada mes.</p>' +
+      '<button class="gs-cta" onclick="GrowthAI.analyze(\'' + Safe.id(st.cur) + '\',\'' + Safe.id(st.prev) + '\')">' + Icon.get('sparkles', 22) + ' Analizar con IA</button>' +
+    '</div>';
+    el.scrollTop = 0;
   },
 
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

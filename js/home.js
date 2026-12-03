@@ -136,7 +136,7 @@ const Home = {
         <div id="evolutionBody"><div class="skeleton sk-line" style="height:110px;border-radius:12px;"></div></div>
         <div class="evo-links">
           <button class="evo-link" onclick="Profile.showWeightChart()">${Icon.get('chart',15)} Ver historial</button>
-          <button class="evo-link" onclick="navigate('album')">${Icon.get('sparkles',15)} Análisis de crecimiento</button>
+          <button class="evo-link" onclick="GrowthAI.openStudio()">${Icon.get('sparkles',15)} Growth Studio</button>
         </div>
       </div>
 

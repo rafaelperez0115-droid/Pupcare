@@ -711,7 +711,7 @@ const Album = {
         <div class="a2-tools" role="group" aria-label="Herramientas del álbum">
           <button type="button" class="a2-tool" onclick="Album.openCompare()">${Icon.get('compare',16)} Comparar</button>
           <button type="button" class="a2-tool" onclick="GrowthAI.showTimeline()">${Icon.get('timeline',16)} Línea de tiempo</button>
-          <button type="button" class="a2-tool" onclick="GrowthAI.showHistory()">${Icon.get('chart',16)} Análisis</button>
+          <button type="button" class="a2-tool" onclick="GrowthAI.openStudio()">${Icon.get('sparkles',16)} Growth Studio</button>
         </div>
         <input type="file" id="albumInput" accept="image/*" style="display:none" onchange="Album.handleUpload(event)">
         <div id="albumGrid">${skeletonAlbum(9)}</div>
