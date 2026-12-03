@@ -1005,10 +1005,11 @@ const Home = {
       const now = new Date(); now.setHours(0,0,0,0);
       const events = [];
 
-      const [vacSnap, dewSnap, tasksSnap] = await Promise.all([
+      const [vacSnap, dewSnap, tasksSnap, careSnap] = await Promise.all([
         cachedGet('vaccines'),
         cachedGet('dewormings'),
         cachedQuery('tasks', 'open', () => subRef('tasks').where('completed','==',false).get()).catch(()=>({docs:[]})),
+        cachedQuery('care', 'recent40', () => subRef('care').orderBy('createdAt','desc').limit(40).get()).catch(()=>({docs:[]})),
       ]);
 
       // Próximas vacunas
@@ -1038,6 +1039,15 @@ const Home = {
         }
       });
 
+      // Cuidados con rutina y aviso activado (Baño cada 3 semanas…)
+      this._careEv = [];
+      if (typeof Care !== 'undefined') {
+        Care.statuses((careSnap.docs || []).map(d => d.data())).forEach(s => {
+          if (s.r.remind === false) return;
+          events.push({ icon: Care.TYPES[s.type] || 'sparkles', kind: s.type, detail: Care.everyText(s.r), date: s.next, days: s.days, type: 'cuidado', careType: s.type });
+        });
+      }
+
       // Varias vacunas/desparasitaciones con la MISMA fecha (vacuna polivalente) se
       // muestran como un solo recordatorio, para no llenar la lista de repetidos.
       const colapsar = (icon, plural) => {
@@ -1066,6 +1076,7 @@ const Home = {
       const hasFutureDeworm  = events.some(e => e.icon === 'bug' && e.days >= 0);
       const filtered = events.filter(e => {
         if (e.days >= 0) return true;              // futuros: siempre mostrar
+        if (e.type === 'cuidado') return true;     // un cuidado atrasado sigue pendiente hasta hacerlo
         if (e.icon === 'syringe' && hasFutureVaccine) return false;  // vencida pero ya cubierta
         if (e.icon === 'bug' && hasFutureDeworm)  return false;
         return e.days >= -7;                        // otros vencidos recientes
@@ -1083,7 +1094,8 @@ const Home = {
       const MESES = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
       list.innerHTML = upcoming.map(e => {
         let badge, badgeClass;
-        if (e.days < 0)        { badge = Math.abs(e.days) === 1 ? 'Venció ayer' : `Venció hace ${Math.abs(e.days)} días`; badgeClass = 'urgent'; }
+        if (e.days < 0 && e.type === 'cuidado') { badge = 'Atrasado'; badgeClass = 'urgent'; }
+        else if (e.days < 0)   { badge = Math.abs(e.days) === 1 ? 'Venció ayer' : `Venció hace ${Math.abs(e.days)} días`; badgeClass = 'urgent'; }
         else if (e.days === 0) { badge = 'Hoy'; badgeClass = 'urgent'; }
         else if (e.days === 1) { badge = 'Mañana'; badgeClass = 'soon'; }
         else if (e.days <= 7)  { badge = `En ${e.days} días`; badgeClass = 'soon'; }
@@ -1091,9 +1103,11 @@ const Home = {
         const dt = new Date(e.date + 'T00:00:00');
         const kind = sanitize(e.kind || e.title || '');
         const detail = e.preEscaped ? (e.detail || '') : sanitize(e.detail || '');
-        const go = e.type === 'salud' ? `Home.goHealth('${e.tab}')` : '';
+        const go = e.type === 'salud' ? `Home.goHealth('${e.tab}')` : e.type === 'cuidado' ? `navigate('cuidados')` : '';
         const check = e.type === 'tarea' && e.id
           ? `<button class="h2-ev-check" onclick="event.stopPropagation();Home.completeTask('${Safe.id(e.id)}')" aria-label="Marcar ${Safe.attr(e.kind || 'tarea')} como hecha">${Icon.get('check', 18)}</button>`
+          : e.type === 'cuidado'
+          ? `<button class="h2-ev-check" onclick="event.stopPropagation();Care.markDone(-1, Home._careEv[${Home._careEv.push(e.careType) - 1}])" aria-label="Marcar ${Safe.attr(e.kind)} como hecho hoy">${Icon.get('check', 18)}</button>`
           : '';
         return `
           <div class="upcoming-item h2-ev stagger-item"${go ? ` onclick="${go}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'){${go};}"` : ''}>

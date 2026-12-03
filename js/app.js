@@ -1373,6 +1373,17 @@ function setupBackGesture() {
         history.pushState({ pupcare: true }, '');
         return;
       }
+      // 3b) Cámara de la foto del mes y Growth Studio (pantallas completas propias)
+      if (document.getElementById('gsCam') && typeof GrowthAI !== 'undefined') {
+        GrowthAI.closeCamera();
+        history.pushState({ pupcare: true }, '');
+        return;
+      }
+      if (document.getElementById('studio') && typeof GrowthAI !== 'undefined') {
+        if (GrowthAI._studioView === 'compare') GrowthAI.studioHome(); else GrowthAI.closeStudio();
+        history.pushState({ pupcare: true }, '');
+        return;
+      }
       if (document.querySelector('.panel-overlay.overlay-visible')) {
         if (typeof closeSettings === 'function') closeSettings();
         history.pushState({ pupcare: true }, '');

@@ -621,8 +621,71 @@ const Feeding = {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 const Care = {
   TYPES:{'Baño':'droplet','Corte de uñas':'scissors','Cepillado':'brush','Limpieza de oídos':'ear','Limpieza dental':'tooth','Otro':'sparkles'},
+  SHORT:{'Baño':'Baño','Corte de uñas':'Uñas','Cepillado':'Cepillado','Limpieza de oídos':'Oídos','Limpieza dental':'Dientes','Otro':'Otro'},
+  REPEAT:[{k:'0',label:'No'},{k:'7',label:'Semanal'},{k:'14',label:'2 semanas'},{k:'21',label:'3 semanas'},{k:'m1',label:'Mensual'},{k:'x',label:'Otro…'}],
   _docs: [],
+  _rows: [],
   _editId: null,
+  _rep: null,     // { k, custom, remind } del formulario abierto
+
+  // ── Rutina: { 'Baño': { every: 21, unit: 'day'|'month', remind: true } } en el documento de la mascota ──
+  routine() {
+    const r = Profile.data && Profile.data.careRoutine;
+    const out = {};
+    if (r && typeof r === 'object') Object.keys(r).forEach(t => { if (this._validR(r[t])) out[t] = r[t]; });
+    return out;
+  },
+  _validR(x) {
+    if (!x || typeof x !== 'object') return false;
+    const n = Number(x.every);
+    return Number.isInteger(n) && (x.unit === 'month' ? (n >= 1 && n <= 12) : (n >= 1 && n <= 365));
+  },
+  nextDate(last, r) {
+    const d = new Date(last + 'T12:00:00');
+    if (r.unit === 'month') {
+      const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + Number(r.every));
+      d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    } else d.setDate(d.getDate() + Number(r.every));
+    return localISO(d);
+  },
+  everyText(r) {
+    const n = Number(r.every);
+    if (r.unit === 'month') return n === 1 ? 'Cada mes' : 'Cada ' + n + ' meses';
+    if (n === 1) return 'Cada día';
+    if (n === 7) return 'Cada semana';
+    if (n % 7 === 0) return 'Cada ' + (n / 7) + ' semanas';
+    return 'Cada ' + n + ' días';
+  },
+  _daysTo(iso) { return Math.round((new Date(iso + 'T12:00:00') - new Date(today() + 'T12:00:00')) / 86400000); },
+  _short(iso) {
+    const d = new Date(iso + 'T12:00:00');
+    const s = d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
+    return d.getFullYear() === new Date().getFullYear() ? s : s + ' ' + d.getFullYear();
+  },
+  _lastByType(docs) {
+    const last = {};
+    (docs || []).forEach(d => { if (d.type && Health._okDate(d.date) && (!last[d.type] || d.date > last[d.type].date)) last[d.type] = d; });
+    return last;
+  },
+  // Estado de cada cuidado con rutina (lo usan Cuidados e Inicio)
+  statuses(docs) {
+    const R = this.routine(), last = this._lastByType(docs);
+    return Object.keys(R).map(type => {
+      const r = R[type], l = last[type] ? last[type].date : null;
+      const next = l ? this.nextDate(l, r) : today();
+      return { type, r, last: l, next, days: this._daysTo(next) };
+    }).sort((a, b) => a.days - b.days);
+  },
+  state(days) {
+    if (days < 0) {
+      const n = -days;
+      const t = n < 14 ? (n === 1 ? '1 día' : n + ' días') : n < 60 ? Math.floor(n / 7) + ' semanas' : Math.floor(n / 30) + ' meses';
+      return { txt: 'Atrasado ' + t, cls: 'late' };
+    }
+    if (days === 0) return { txt: 'Hoy', cls: 'today' };
+    if (days === 1) return { txt: 'Mañana', cls: 'soon' };
+    return { txt: 'En ' + days + ' días', cls: days <= 7 ? 'soon' : 'ok' };
+  },
 
   async render() {
     removeFAB();
@@ -634,39 +697,170 @@ const Care = {
     const c = document.getElementById('careList'); if (!c) return;
     try {
       const snap = await subRef('care').orderBy('createdAt','desc').limit(50).get();
-      if (snap.empty) { this._docs = []; c.innerHTML = Empty.html({icon:'droplet',title:'Sin registros de cuidado',text:'Baños, corte de uñas, cepillado y más, con su historial.',cta:'Registrar primer cuidado',action:'Care.openForm()'}); return; }
       const docs = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
       this._docs = docs;
-      // Lo último de cada tipo de cuidado (máx. 4), del más reciente al más viejo
-      const last = {};
-      docs.forEach(d => { if (d.type && Health._okDate(d.date) && (!last[d.type] || d.date > last[d.type].date)) last[d.type] = d; });
-      const tipos = Object.keys(last).sort((a, b) => last[b].date.localeCompare(last[a].date)).slice(0, 4);
-      const hace = (s) => (typeof Home !== 'undefined' && Home._haceCuanto) ? Home._haceCuanto(s) : formatDateRelative(s);
+      const R = this.routine();
+      if (!docs.length && !Object.keys(R).length) {
+        c.innerHTML = Empty.html({icon:'droplet',title:'Sin registros de cuidado',text:'Baños, corte de uñas, cepillado y más. Elige cada cuánto toca y te avisamos.',cta:'Registrar primer cuidado',action:'Care.openForm()'});
+        return;
+      }
+      const st = this.statuses(docs);
+      const last = this._lastByType(docs);
+      const sinRutina = Object.keys(last).filter(t => !R[t]).sort((a, b) => last[b].date.localeCompare(last[a].date));
+      this._rows = st.map(s => s.type).concat(sinRutina);
+
+      // Resumen
+      const hoy = st.filter(s => s.days === 0).length, tarde = st.filter(s => s.days < 0).length;
+      let tone, icon, title, sub;
+      if (!st.length) { tone = 'info'; icon = 'calendar'; title = 'Crea su rutina'; sub = 'Elige cada cuánto toca cada cuidado y te avisamos.'; }
+      else if (hoy + tarde) {
+        tone = tarde ? 'danger' : 'warning'; icon = 'clock';
+        title = (hoy + tarde) === 1 ? '1 cuidado pendiente' : (hoy + tarde) + ' cuidados pendientes';
+        sub = [hoy ? hoy + (hoy === 1 ? ' toca hoy' : ' tocan hoy') : '', tarde ? tarde + (tarde === 1 ? ' atrasado' : ' atrasados') : ''].filter(Boolean).join(' · ');
+      } else { tone = 'success'; icon = 'check'; title = 'Todo al día'; sub = 'Próximo: ' + sanitize(st[0].type) + ' ' + this.state(st[0].days).txt.toLowerCase(); }
+
+      const row = (type, i) => {
+        const s = st.find(x => x.type === type);
+        const l = last[type] ? last[type].date : null;
+        const subTxt = s
+          ? this.everyText(s.r) + ' · ' + (s.days > 0 ? 'próximo ' + this._short(s.next) : (l ? 'último ' + this._short(l) : 'sin registros'))
+          : 'Sin rutina · último ' + this._short(l);
+        const chip = s ? `<span class="c3-st c3-st--${this.state(s.days).cls}">${this.state(s.days).txt}</span>` : '';
+        const btn = s
+          ? `<button class="c3-done" onclick="event.stopPropagation();Care.markDone(${i})" aria-label="Marcar ${Safe.attr(type)} como hecho hoy">${Icon.get('check', 16)} Hecho</button>`
+          : `<button class="c3-prog" onclick="event.stopPropagation();Care.openRoutine(${i})">Programar</button>`;
+        return `<div class="c3-row" role="button" tabindex="0" onclick="Care.openRoutine(${i})" onkeydown="if(event.key==='Enter')Care.openRoutine(${i})">
+            <span class="c3-ic">${Icon.get(this.TYPES[type] || 'sparkles', 20)}</span>
+            <span class="c3-main"><span class="c3-top"><b>${sanitize(type)}</b>${chip}</span><span class="c3-sub">${subTxt}</span></span>
+            ${btn}</div>`;
+      };
+
       c.innerHTML = `
         <section class="h2-sum">
-          ${tipos.length ? `<div class="c2-last">${tipos.map(t => `
-            <div class="c2-last-item">
-              <span class="c2-last-ic">${Icon.get(this.TYPES[t] || 'sparkles', 20)}</span>
-              <span class="c2-last-lab">${sanitize(t)}</span>
-              <b>${hace(last[t].date)}</b>
-            </div>`).join('')}</div>` : ''}
+          <div class="h2-sum-top">
+            <span class="h2-sum-ic is-${tone}">${Icon.get(icon, 24)}</span>
+            <div class="h2-sum-info"><div class="h2-sum-title${tone === 'success' ? ' is-success' : ''}">${title}</div><div class="h2-sum-sub">${sub}</div></div>
+          </div>
+          ${this._rows.length ? `<div class="c3-lab">Su rutina</div><div class="c3-list">${this._rows.map(row).join('')}</div>` : ''}
           <div class="h2-sum-actions is-single">
             <button class="btn-primary" onclick="Care.openForm()">${Icon.get('plus', 18)} Registrar cuidado</button>
           </div>
         </section>
-        <h3 class="h2-hist-title">Historial</h3>
+        ${docs.length ? `<h3 class="h2-hist-title">Historial</h3>
         <ul class="h2-list">${docs.map((d, i) => Health.listRow({
           date: d.date, title: sanitize(d.type || 'Cuidado'),
           sub: d.product ? sanitize(d.product) : '', extra: d.notes ? sanitize(d.notes) : '',
           onclick: `Care.openDetail(${i})`,
-        })).join('')}</ul>`;
-    } catch(e) { c.innerHTML='<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar</p>'; }
+        })).join('')}</ul>` : ''}`;
+    } catch(e) { console.error(e); c.innerHTML='<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar</p>'; }
+  },
+
+  // "Hecho": registra el cuidado con la fecha de hoy y calcula el siguiente
+  async markDone(i, typeName) {
+    const type = typeName || this._rows[i];
+    if (!type) return;
+    showLoading(true);
+    try {
+      await subRef('care').add({ type, date: today(), product: '', notes: '', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+      if (typeof invalidateCache === 'function') invalidateCache('care');
+      const r = this.routine()[type];
+      showToast(sanitize(type) + ' registrado' + (r ? ' · próximo ' + this._short(this.nextDate(today(), r)) : ''), 'success');
+      if (document.getElementById('careList')) await this.load();
+      if (typeof Home !== 'undefined' && document.getElementById('upcomingList')) Home.loadUpcoming();
+    } catch (e) { console.error(e); showToast('No se pudo registrar', 'error'); }
+    finally { showLoading(false); }
+  },
+
+  // ── Bloque "Repetir" (formulario y rutina) ──
+  _repFrom(r) {
+    if (!r) return { k: '0', custom: '', remind: true };
+    if (r.unit === 'month' && Number(r.every) === 1) return { k: 'm1', custom: '', remind: r.remind !== false };
+    const n = Number(r.every);
+    if (r.unit !== 'month' && [7, 14, 21].includes(n)) return { k: String(n), custom: '', remind: r.remind !== false };
+    return { k: 'x', custom: r.unit === 'month' ? String(n * 30) : String(n), remind: r.remind !== false };
+  },
+  _repToR() {
+    const p = this._rep || { k: '0' };
+    if (p.k === '0') return null;
+    if (p.k === 'm1') return { every: 1, unit: 'month', remind: !!p.remind };
+    const n = p.k === 'x' ? parseInt(p.custom, 10) : parseInt(p.k, 10);
+    if (!(n >= 1 && n <= 365)) return undefined;   // inválido
+    return { every: n, unit: 'day', remind: !!p.remind };
+  },
+  _repHTML(type) {
+    const p = this._rep;
+    return `<div class="c3-rep" id="cRep">
+      <div class="c3-rep-h">${Icon.get('refresh', 18)}<span>Repetir</span></div>
+      <div class="c3-chips" role="radiogroup" aria-label="Repetir">${this.REPEAT.map(o => `<button type="button" role="radio" aria-checked="${p.k === o.k}" class="c3-chip${p.k === o.k ? ' on' : ''}" onclick="Care.pickRep('${o.k}')">${o.label}</button>`).join('')}</div>
+      ${p.k === 'x' ? `<div class="c3-custom"><span>Cada</span><input type="number" id="cRepN" inputmode="numeric" min="1" max="365" value="${Safe.attr(p.custom)}" placeholder="10" oninput="Care._rep.custom=this.value;Care._repPreview()"><span>días</span></div>` : ''}
+      <div class="c3-next" id="cRepNext"></div>
+      ${p.k !== '0' ? `<label class="gs-switch"><input type="checkbox" ${p.remind ? 'checked' : ''} onchange="Care._rep.remind=this.checked"><span class="gs-switch-ui" aria-hidden="true"></span><span class="gs-switch-txt">Avisarme<small>Aparece en Inicio cuando toque</small></span></label>` : ''}
+    </div>`;
+  },
+  pickRep(k) {
+    if (!this._rep) return;
+    this._rep.k = k;
+    const host = document.getElementById('cRep');
+    if (host) host.outerHTML = this._repHTML();
+    this._repPreview();
+    if (k === 'x') setTimeout(() => { const n = document.getElementById('cRepN'); if (n) n.focus(); }, 30);
+  },
+  _repPreview() {
+    const el = document.getElementById('cRepNext'); if (!el) return;
+    const r = this._repToR();
+    const type = (document.getElementById('cType') || {}).value || this._routineType || '';
+    if (r === null) { el.style.display = 'none'; return; }
+    el.style.display = '';
+    if (r === undefined) { el.innerHTML = Icon.get('calendar', 18) + '<span>Escribe cada cuántos días (1 a 365)</span>'; return; }
+    const base = (document.getElementById('cDate') || {}).value || (this._lastByType(this._docs)[type] || {}).date || today();
+    const d = this.nextDate(Health._okDate(base) ? base : today(), r);
+    const txt = new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' }).replace('.', '');
+    const NEXT = { 'Baño': 'Próximo baño', 'Corte de uñas': 'Próximo corte de uñas', 'Cepillado': 'Próximo cepillado', 'Limpieza de oídos': 'Próxima limpieza de oídos', 'Limpieza dental': 'Próxima limpieza dental' };
+    el.innerHTML = Icon.get('calendar', 18) + '<span>' + (NEXT[type] || 'Próxima vez') + ': <b>' + sanitize(txt) + '</b></span>';
+  },
+  async _saveRoutine(type, r) {
+    const map = Object.assign({}, this.routine());
+    if (r) map[type] = r; else delete map[type];
+    await petRef().update({ careRoutine: map });
+    Profile.data = Object.assign({}, Profile.data, { careRoutine: map });
+  },
+
+  // Programar o cambiar la rutina de un tipo
+  openRoutine(i) {
+    const type = this._rows[i];
+    if (!type) return;
+    this._routineType = type;
+    const r = this.routine()[type];
+    this._rep = this._repFrom(r);
+    if (!r) this._rep.k = '21';
+    openModal('Rutina: ' + type, `
+      <div class="c3-form">
+        <p class="c3-intro">Elige cada cuánto toca. La próxima fecha se calcula desde el último registro.</p>
+        ${this._repHTML(type)}
+        <button class="btn-primary btn-full" onclick="Care.saveRoutine()">${Icon.get('check', 17)} Guardar rutina</button>
+        ${r ? `<button class="h2-btn-danger" onclick="Care.saveRoutine(true)">Quitar rutina</button>` : ''}
+      </div>`);
+    this._repPreview();
+  },
+  async saveRoutine(remove) {
+    const type = this._routineType;
+    const r = remove ? null : this._repToR();
+    if (r === undefined) { markInvalid('cRepN', 'Escribe un número de días entre 1 y 365'); return; }
+    showLoading(true);
+    try {
+      await this._saveRoutine(type, r);
+      closeModal();
+      showToast(r ? 'Rutina guardada' : 'Rutina quitada', 'success');
+      await this.load();
+    } catch (e) { console.error(e); showToast('No se pudo guardar la rutina', 'error'); }
+    finally { showLoading(false); }
   },
 
   openDetail(i) {
     const d = this._docs[i];
     if (!d) return;
-    const fields = Health.field('Fecha', Health._okDate(d.date) ? formatDate(d.date) : '') + Health.field('Producto', d.product ? sanitize(d.product) : '');
+    const r = this.routine()[d.type];
+    const fields = Health.field('Fecha', Health._okDate(d.date) ? formatDate(d.date) : '') + Health.field('Producto', d.product ? sanitize(d.product) : '') + Health.field('Rutina', r ? this.everyText(r) : '');
     openModal(String(d.type || 'Cuidado'), `
       <div class="h2-detail">
         ${fields ? `<div class="h2-fields">${fields}</div>` : ''}
@@ -682,12 +876,51 @@ const Care = {
     const d = (typeof idx === 'number' && this._docs[idx]) || null;
     this._editId = d ? d.id : null;
     const v = (x) => Safe.attr(String(x == null ? '' : x).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'"));
-    openModal(d ? 'Editar cuidado' : 'Nuevo Cuidado',`<div class="field"><label>Tipo</label><select id="cType">${Object.keys(this.TYPES).map(t=>`<option value="${t}" ${d && d.type===t ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label>Fecha</label><input type="date" id="cDate" value="${Safe.attr((d && d.date) || today())}"></div><div class="field"><label>Producto (opcional)</label><input type="text" id="cProd" placeholder="Ej: Shampoo neutro" value="${d ? v(d.product) : ''}"></div><div class="field"><label>Notas</label><textarea id="cNotes" placeholder="Observaciones...">${d ? v(d.notes) : ''}</textarea></div><button class="btn-primary btn-full" onclick="Care.save()" style="margin-bottom:16px;">${Icon.get('check',17)} ${d ? 'Actualizar' : 'Guardar'}</button>`);
+    const tipos = Object.keys(this.TYPES);
+    const sel = d && tipos.includes(d.type) ? d.type : (d ? 'Otro' : 'Baño');
+    this._rep = this._repFrom(this.routine()[sel]);
+    openModal(d ? 'Editar cuidado' : 'Nuevo cuidado', `
+      <div class="field"><label id="cTypeLab">Tipo</label>
+        <input type="hidden" id="cType" value="${Safe.attr(sel)}">
+        <div class="c3-types" role="radiogroup" aria-labelledby="cTypeLab">${tipos.map(t => `<button type="button" role="radio" aria-checked="${t === sel}" class="c3-type${t === sel ? ' on' : ''}" data-t="${Safe.attr(t)}" onclick="Care.pickType(this)">${Icon.get(this.TYPES[t], 20)}<span>${this.SHORT[t]}</span></button>`).join('')}</div></div>
+      <div class="field"><label for="cDate">Fecha</label><input type="date" id="cDate" value="${Safe.attr((d && d.date) || today())}" onchange="Care._repPreview()"></div>
+      ${this._repHTML(sel)}
+      <div class="field"><label for="cProd">Producto (opcional)</label><input type="text" id="cProd" placeholder="Ej: Shampoo + baño de avena" value="${d ? v(d.product) : ''}"></div>
+      <div class="field"><label for="cNotes">Notas</label><textarea id="cNotes" placeholder="Observaciones...">${d ? v(d.notes) : ''}</textarea></div>
+      <button class="btn-primary btn-full" onclick="Care.save()" style="margin-bottom:16px;">${Icon.get('check',17)} ${d ? 'Actualizar' : 'Guardar'}</button>`);
+    this._repPreview();
+  },
+  pickType(btn) {
+    const t = btn.getAttribute('data-t');
+    document.getElementById('cType').value = t;
+    document.querySelectorAll('.c3-type').forEach(b => { const on = b === btn; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+    this._rep = this._repFrom(this.routine()[t]);
+    const host = document.getElementById('cRep');
+    if (host) host.outerHTML = this._repHTML(t);
+    this._repPreview();
   },
 
-  async save(){showLoading(true);try{const data={type:document.getElementById('cType').value,date:document.getElementById('cDate').value,product:sanitize(document.getElementById('cProd').value.trim()),notes:sanitize(document.getElementById('cNotes').value.trim())};if(this._editId){await subRef('care').doc(this._editId).update(data);this._editId=null;}else{data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await subRef('care').add(data);}closeModal();showToast('Registro guardado','success');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}},
+  async save(){
+    const type = document.getElementById('cType').value;
+    const date = document.getElementById('cDate').value;
+    if (!Health._okDate(date)) { markInvalid('cDate', 'Elige una fecha'); return; }
+    const r = this._repToR();
+    if (r === undefined) { markInvalid('cRepN', 'Escribe un número de días entre 1 y 365'); return; }
+    showLoading(true);
+    try {
+      const data = { type, date, product: sanitize(document.getElementById('cProd').value.trim()), notes: sanitize(document.getElementById('cNotes').value.trim()) };
+      if (this._editId) { await subRef('care').doc(this._editId).update(data); this._editId = null; }
+      else { data.createdAt = firebase.firestore.FieldValue.serverTimestamp(); await subRef('care').add(data); }
+      const old = this.routine()[type];
+      if (JSON.stringify(old || null) !== JSON.stringify(r)) await this._saveRoutine(type, r);
+      if (typeof invalidateCache === 'function') invalidateCache('care');
+      closeModal();
+      showToast(r ? 'Guardado · próximo ' + this._short(this.nextDate(date, r)) : 'Registro guardado', 'success');
+      await this.load();
+    } catch(e) { console.error(e); showToast('Error','error'); } finally { showLoading(false); }
+  },
 
-  delete(id){showConfirm('¿Eliminar?','No se puede deshacer.',async()=>{showLoading(true);try{await subRef('care').doc(id).delete();showToast('Eliminado','info');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}});},
+  delete(id){showConfirm('¿Eliminar?','No se puede deshacer.',async()=>{showLoading(true);try{await subRef('care').doc(id).delete();if(typeof invalidateCache==='function')invalidateCache('care');showToast('Eliminado','info');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}});},
 };
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
