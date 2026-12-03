@@ -120,6 +120,9 @@ function setupPullToRefresh() {
 
   document.addEventListener('touchstart', (e) => {
     // Solo si estamos en el tope de la página y no hay overlay abierto
+    // (Growth Studio y los modales tienen su propio scroll: ahí no se recarga nada)
+    const t = e.target;
+    if (t && t.closest && t.closest('#studio, .modal-overlay, .panel-overlay, .search-overlay')) { pulling = false; return; }
     if (window.scrollY <= 0 && _scrollLockCount === 0) {
       startY = e.touches[0].clientY;
       pulling = true;
@@ -141,7 +144,7 @@ function setupPullToRefresh() {
   document.addEventListener('touchend', async () => {
     if (!pulling) return;
     pulling = false;
-    if (pullDistance > THRESHOLD && window.scrollY <= 0) {
+    if (pullDistance > THRESHOLD && window.scrollY <= 0 && _scrollLockCount === 0 && !document.getElementById('studio')) {
       indicator.classList.add('refreshing');
       indicator.style.transform = 'translateY(60px) translateX(-50%)';
       indicator.style.opacity = '1';

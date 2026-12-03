@@ -1047,6 +1047,7 @@ const GrowthAI = {
       el.setAttribute('aria-modal', 'true');
       el.setAttribute('aria-label', 'PupCare Growth Studio');
       document.body.appendChild(el);
+      if (typeof lockBodyScroll === 'function') lockBodyScroll();
       this._studioKey = (e) => {
         if (e.key !== 'Escape' || document.getElementById('modal').style.display === 'flex') return;
         if (this._studioView === 'compare') this.studioHome(); else this.closeStudio();
@@ -1060,7 +1061,7 @@ const GrowthAI = {
 
   closeStudio() {
     const el = document.getElementById('studio');
-    if (el) el.remove();
+    if (el) { el.remove(); if (typeof unlockBodyScroll === 'function') unlockBodyScroll(); }
     document.body.classList.remove('studio-open');
     if (this._studioKey) { document.removeEventListener('keydown', this._studioKey); this._studioKey = null; }
     this._studioView = null;
