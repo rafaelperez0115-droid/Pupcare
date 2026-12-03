@@ -103,11 +103,12 @@ async function exportHistoryPDF() {
 
     // Weights
     const _uw = Units.prefWeight();   // todos los pesos en una sola unidad (el historial puede mezclar kg y lb)
-    const weights = weightSnap.docs.map(d => ({ weight:Units.weight(d.data().weight, d.data().unit||'kg', _uw), date:d.data().date||'', unit:_uw }));
+    const r1 = (x) => (typeof x === 'number' && isFinite(x)) ? Math.round(x * 10) / 10 : x;
+    const weights = weightSnap.docs.map(d => ({ weight:r1(Units.weight(d.data().weight, d.data().unit||'kg', _uw)), date:d.data().date||'', unit:_uw }));
 
     // Alturas
     const _uh = Units.prefHeight();
-    const heights = heightSnap.docs.map(d => ({ height:Units.height(d.data().height, d.data().unit||'cm', _uh), date:d.data().date||'', unit:_uh }));
+    const heights = heightSnap.docs.map(d => ({ height:r1(Units.height(d.data().height, d.data().unit||'cm', _uh)), date:d.data().date||'', unit:_uh }));
 
     // Gastos del año en curso, por categoría
     const thisYear = String(now.getFullYear());
@@ -383,17 +384,24 @@ function buildWeightChartHTML(weights) {
     gridY+=`<text x="${pL-8}" y="${ly+4}" text-anchor="end" font-size="11" fill="${MUTED}">${Math.round(val)}</text>`;
   }
 
+  const num = (v) => (typeof v === 'number' && isFinite(v)) ? String(Math.round(v * 10) / 10) : sanitize(String(v));
+  const iMax = wVals.indexOf(maxW);
+  const conEtiqueta = new Set(n <= 6 ? pts.map((_, i) => i) : [0, n - 1, iMax]);
+  const paso = n <= 5 ? 1 : (n - 1) / 4;
+  const conFecha = new Set(n <= 5 ? pts.map((_, i) => i) : [0, 1, 2, 3, 4].map(k => Math.round(k * paso)));
+  const ancla = (i) => i === 0 ? 'start' : (i === n - 1 ? 'end' : 'middle');
+  const dx = (i) => i === 0 ? 4 : (i === n - 1 ? 6 : 0);
   let dots='', labels='', xLabels='';
   pts.forEach((p,i)=>{
     dots+=`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${P}" stroke="#FFFFFF" stroke-width="2"/>`;
-    labels+=`<text x="${p.x.toFixed(1)}" y="${(p.y-11).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="${INK}">${sanitize(String(p.w))} ${sanitize(String(p.u))}</text>`;
-    if(p.d){ const last=(n>1&&i===n-1); xLabels+=`<text x="${(p.x+(last?10:0)).toFixed(1)}" y="${H-10}" text-anchor="${last?'end':'middle'}" font-size="11" fill="${MUTED}">${formatDate(p.d).replace(/ de /g,' ')}</text>`; }
+    if (conEtiqueta.has(i)) labels+=`<text x="${(p.x+dx(i)).toFixed(1)}" y="${(p.y-11).toFixed(1)}" text-anchor="${ancla(i)}" font-size="12" font-weight="700" fill="${INK}">${num(p.w)} ${sanitize(String(p.u))}</text>`;
+    if(p.d && conFecha.has(i)) xLabels+=`<text x="${(p.x+dx(i)).toFixed(1)}" y="${H-10}" text-anchor="${ancla(i)}" font-size="11" fill="${MUTED}">${formatDate(p.d).replace(/ de /g,' ')}</text>`;
   });
 
   const curW=weights[n-1];
 
   return `<div data-blk style="margin-top:26px;">
-    ${head(`<div style="font-size:12px;color:${MUTED};">Último registro: <b style="color:${INK};">${sanitize(String(curW.weight))} ${sanitize(String(curW.unit))}</b> · ${n} registros</div>`)}
+    ${head(`<div style="font-size:12px;color:${MUTED};">Último registro: <b style="color:${INK};">${num(curW.weight)} ${sanitize(String(curW.unit))}</b> · ${n} registros</div>`)}
     <svg width="100%" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="wg" x1="0" y1="0" x2="0" y2="1">
