@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="PupCare">
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <!-- v6 — cache busting forzado -->
-  <link rel="stylesheet" href="css/style.css?v=58">
+  <link rel="stylesheet" href="css/style.css?v=59">
 </head>
 <body>
 
@@ -349,44 +349,44 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
   <!-- jsPDF y html2canvas se cargan solo al exportar el PDF (ver Libs en pdf-export.js) -->
-  <script src="js/ui-kit.js?v=58"></script>
-  <script src="js/firebase-config.js?v=58"></script>
-  <script src="js/cloudinary-config.js?v=58"></script>
-  <script src="js/app.js?v=58"></script>
-  <script src="js/home.js?v=58"></script>
-  <script src="js/profile.js?v=58"></script>
-  <script src="js/modules.js?v=58"></script>
-  <script src="js/pdf-export.js?v=58"></script>
-  <script src="js/search.js?v=58"></script>
-  <script src="js/growth-models.js?v=58"></script>
-  <script src="js/growth-ai.js?v=58"></script>
-  <script src="js/scan-ai.js?v=58"></script>
-  <script src="js/share-report.js?v=58"></script>
-  <script src="js/expenses.js?v=58"></script>
-  <script src="js/onboarding.js?v=58"></script>
-  <script src="js/push.js?v=58"></script>
-  <script src="js/install-guide.js?v=58"></script>
-  <script src="js/pet-card.js?v=58"></script>
-  <script src="js/qr.js?v=58"></script>
-  <script src="js/passport.js?v=58"></script>
-  <script src="js/calendar.js?v=58"></script>
-  <script src="js/diary.js?v=58"></script>
-  <script src="js/assistant.js?v=58"></script>
-  <script src="js/family.js?v=58"></script>
-  <script src="js/photo-tools.js?v=58"></script>
-  <script src="js/permissions.js?v=58"></script>
-  <script src="js/tips.js?v=58"></script>
-  <script src="js/export-data.js?v=58"></script>
-  <script src="js/account-delete.js?v=58"></script>
-  <script src="js/feedback.js?v=58"></script>
-  <script src="js/demo-data.js?v=58"></script>
+  <script src="js/ui-kit.js?v=59"></script>
+  <script src="js/firebase-config.js?v=59"></script>
+  <script src="js/cloudinary-config.js?v=59"></script>
+  <script src="js/app.js?v=59"></script>
+  <script src="js/home.js?v=59"></script>
+  <script src="js/profile.js?v=59"></script>
+  <script src="js/modules.js?v=59"></script>
+  <script src="js/pdf-export.js?v=59"></script>
+  <script src="js/search.js?v=59"></script>
+  <script src="js/growth-models.js?v=59"></script>
+  <script src="js/growth-ai.js?v=59"></script>
+  <script src="js/scan-ai.js?v=59"></script>
+  <script src="js/share-report.js?v=59"></script>
+  <script src="js/expenses.js?v=59"></script>
+  <script src="js/onboarding.js?v=59"></script>
+  <script src="js/push.js?v=59"></script>
+  <script src="js/install-guide.js?v=59"></script>
+  <script src="js/pet-card.js?v=59"></script>
+  <script src="js/qr.js?v=59"></script>
+  <script src="js/passport.js?v=59"></script>
+  <script src="js/calendar.js?v=59"></script>
+  <script src="js/diary.js?v=59"></script>
+  <script src="js/assistant.js?v=59"></script>
+  <script src="js/family.js?v=59"></script>
+  <script src="js/photo-tools.js?v=59"></script>
+  <script src="js/permissions.js?v=59"></script>
+  <script src="js/tips.js?v=59"></script>
+  <script src="js/export-data.js?v=59"></script>
+  <script src="js/account-delete.js?v=59"></script>
+  <script src="js/feedback.js?v=59"></script>
+  <script src="js/demo-data.js?v=59"></script>
   <script>
     // Limpiar Service Workers viejos y registrar v6
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => {
         regs.forEach(r => r.unregister());
       }).then(() => {
-        navigator.serviceWorker.register('./sw.js?v=58')
+        navigator.serviceWorker.register('./sw.js?v=59')
           .then(r => console.log('SW v6 registrado'))
           .catch(e => console.warn('SW error:', e));
       });
