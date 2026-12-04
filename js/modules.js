@@ -500,7 +500,47 @@ const Health = {
 const Feeding = {
   _plan: null,
   _logs: [],
+  _range: [],      // registros del período de la gráfica
+  _past: [],       // planes anteriores (historial de dietas)
   _editId: null,
+  _view: 'week',
+  REASONS: ['Cambio de etapa', 'Indicación del veterinario', 'Subir de peso', 'Bajar de peso', 'No le gustaba', 'Otro'],
+
+  _dec(x) { return String(x == null ? '' : x).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'"); },
+  _daily(p) { return (parseFloat(p && p.amount) || 0) * (parseInt(p && p.mealsPerDay, 10) || 1); },
+  _since(p) {
+    if (!p) return '';
+    if (Health._okDate(p.since)) return p.since;
+    const u = p.updatedAt && p.updatedAt.toDate ? p.updatedAt.toDate() : null;
+    return u ? localISO(u) : '';
+  },
+  _short(iso, year) {
+    const d = new Date(iso + 'T12:00:00');
+    let t = d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
+    if (year || d.getFullYear() !== new Date().getFullYear()) t += ' ' + d.getFullYear();
+    return t;
+  },
+  _span(from, to) {
+    if (!Health._okDate(from) || !Health._okDate(to)) return '';
+    const A = new Date(from + 'T12:00:00'), B = new Date(to + 'T12:00:00');
+    const total = Math.round((B - A) / 86400000);
+    if (total < 0) return '';
+    if (total < 14) return total === 1 ? '1 día' : total + ' días';
+    if (total < 60) { const w = Math.round(total / 7); return w + ' semanas'; }
+    let m = (B.getFullYear() - A.getFullYear()) * 12 + (B.getMonth() - A.getMonth());
+    const t = new Date(A); t.setMonth(t.getMonth() + m);
+    if (t > B) { m--; t.setMonth(t.getMonth() - 1); }
+    const days = Math.round((B - t) / 86400000);
+    return (m === 1 ? '1 mes' : m + ' meses') + (days ? ' y ' + days + (days === 1 ? ' día' : ' días') : '');
+  },
+  _addDays(iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return localISO(d); },
+  // Gramos (o la unidad del plan) de un registro; sin cantidad pero "comió" cuenta como una ración del plan
+  _amountOf(l, p) {
+    const unit = (p && p.unit) || 'g';
+    const a = parseFloat(l.amount);
+    if (a > 0) return (l.unit || 'g') === unit ? a : 0;
+    return p && l.ate !== false ? (parseFloat(p.amount) || 0) : 0;
+  },
 
   async render() {
     removeFAB();
@@ -516,56 +556,24 @@ const Feeding = {
     const c = document.getElementById('feedContent');
     if (!c) return;
     try {
-      const [planDoc, logSnap] = await Promise.all([cachedPlan(), subRef('feedingLog').orderBy('createdAt','desc').limit(30).get()]);
-      let html = '';
+      const start = this._addDays(today(), -29);
+      const [planDoc, logSnap, rangeSnap, pastSnap] = await Promise.all([
+        cachedPlan(),
+        subRef('feedingLog').orderBy('createdAt','desc').limit(30).get(),
+        subRef('feedingLog').where('date', '>=', start).get().catch(() => ({ docs: [] })),
+        subRef('feedingPlans').orderBy('createdAt', 'desc').limit(20).get().catch(() => ({ docs: [] })),
+      ]);
       this._plan = planDoc.exists ? planDoc.data() : null;
-      if (this._plan) {
-        const p = this._plan;
-        const unit = sanitize(String(p.unit || 'g'));
-        const comidas = parseInt(p.mealsPerDay, 10) || 1;
-        const total = (parseFloat(p.amount) || 0) * comidas;
-        const horas = Array.isArray(p.schedule) ? p.schedule : (p.schedule ? String(p.schedule).split(',') : []);
-        html += `
-          <section class="h2-sum">
-            <div class="h2-sum-top">
-              <span class="h2-sum-ic is-primary">${Icon.get('bowl', 24)}</span>
-              <div class="h2-sum-info">
-                <div class="h2-sum-title">${sanitize(p.foodType || 'Plan de alimentación')}</div>
-                ${p.brand ? `<div class="h2-sum-sub">${sanitize(p.brand)}</div>` : ''}
-              </div>
-            </div>
-            <div class="f2-stats">
-              <div><span>Al día</span><b>${total ? Units.fmt(total) : '—'} ${unit}</b></div>
-              <div><span>Comidas</span><b>${comidas}</b></div>
-              <div><span>Por comida</span><b>${p.amount ? sanitize(String(p.amount)) + ' ' + unit : '—'}</b></div>
-            </div>
-            ${horas.length ? `<div class="h2-chips f2-hours">${horas.map(h => `<span class="h2-chip">${Icon.get('clock', 13)} ${sanitize(String(h).trim())}</span>`).join('')}</div>` : ''}
-            <div class="h2-sum-actions">
-              <button class="btn-primary" onclick="Feeding.openLog()">${Icon.get('plus', 18)} Registrar comida</button>
-              <button class="h2-btn-soft" onclick="Feeding.openPlan()">${Icon.get('settings', 18)} Editar plan</button>
-            </div>
-          </section>`;
-      } else {
-        html += `
-          <section class="h2-sum">
-            <div class="h2-sum-top">
-              <span class="h2-sum-ic is-primary">${Icon.get('bowl', 24)}</span>
-              <div class="h2-sum-info">
-                <div class="h2-sum-title">Sin plan de alimentación</div>
-                <div class="h2-sum-sub">Anota qué come y cuánto al día para ver su rutina</div>
-              </div>
-            </div>
-            <div class="h2-sum-actions">
-              <button class="btn-primary" onclick="Feeding.openPlan()">${Icon.get('settings', 18)} Configurar plan</button>
-              <button class="h2-btn-soft" onclick="Feeding.openLog()">${Icon.get('plus', 18)} Registrar comida</button>
-            </div>
-          </section>`;
-      }
       this._logs = logSnap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      this._range = rangeSnap.docs.map(d => d.data()).filter(l => Health._okDate(l.date) && l.date <= today());
+      this._past = pastSnap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => String(b.to || '').localeCompare(String(a.to || '')));
+      let html = this._planCard();
+      if (this._plan) html += this._chartCard();
+      html += this._dietCard();
       if (!this._logs.length) {
         html += Empty.html({ icon:'bowl', title:'Aún no hay comidas registradas', text:'Anota lo que come para ver su rutina y detectar cambios de apetito.', cta:'Registrar comida', action:'Feeding.openLog()' });
       } else {
-        html += `<h3 class="h2-hist-title">Historial</h3><ul class="h2-list">${this._logs.map((d, i) => Health.listRow({
+        html += `<h3 class="h2-hist-title">Registros</h3><ul class="h2-list">${this._logs.map((d, i) => Health.listRow({
           date: d.date,
           title: sanitize(d.foodType || 'Comida'),
           sub: d.amount ? sanitize(String(d.amount)) + ' ' + sanitize(String(d.unit || 'g')) : '',
@@ -574,7 +582,192 @@ const Feeding = {
         })).join('')}</ul>`;
       }
       c.innerHTML = html;
-    } catch(e) { c.innerHTML = '<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar</p>'; }
+    } catch(e) { console.error(e); c.innerHTML = '<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar</p>'; }
+  },
+
+  // ── Plan + progreso de hoy ──
+  _planCard() {
+    const p = this._plan;
+    if (!p) {
+      return `
+        <section class="h2-sum">
+          <div class="h2-sum-top">
+            <span class="h2-sum-ic is-primary">${Icon.get('bowl', 24)}</span>
+            <div class="h2-sum-info">
+              <div class="h2-sum-title">Sin plan de alimentación</div>
+              <div class="h2-sum-sub">Anota qué come y cuánto al día para ver su rutina</div>
+            </div>
+          </div>
+          <div class="h2-sum-actions">
+            <button class="btn-primary" onclick="Feeding.openPlan()">${Icon.get('settings', 18)} Configurar plan</button>
+            <button class="h2-btn-soft" onclick="Feeding.openLog()">${Icon.get('plus', 18)} Registrar comida</button>
+          </div>
+        </section>`;
+    }
+    const unit = sanitize(String(p.unit || 'g'));
+    const comidas = parseInt(p.mealsPerDay, 10) || 1;
+    const total = this._daily(p);
+    const horas = (Array.isArray(p.schedule) ? p.schedule : (p.schedule ? String(p.schedule).split(',') : [])).map(h => String(h).trim()).filter(Boolean);
+    const since = this._since(p);
+    const sub = [p.brand ? sanitize(p.brand) : '', since ? 'desde ' + this._short(since) : ''].filter(Boolean).join(' · ');
+
+    // Hoy
+    const hoy = this._range.filter(l => l.date === today());
+    const hechas = hoy.length;
+    const comido = hoy.reduce((s, l) => s + this._amountOf(l, p), 0);
+    const completo = hechas >= comidas || (total && comido >= total);
+    const prox = !completo && horas[hechas] ? 'próxima: ' + sanitize(horas[hechas]) : '';
+    const today_ = `
+      <div class="f3-today${completo ? ' is-done' : ''}">
+        <div class="f3-today-info">
+          <b>${completo ? 'Completo por hoy' : 'Hoy: ' + Math.min(hechas, comidas) + ' de ' + comidas + (comidas === 1 ? ' comida' : ' comidas')}</b>
+          <span>${total ? Units.fmt(comido) + ' de ' + Units.fmt(total) + ' ' + unit : (hechas ? hechas + ' registradas' : 'Sin registros hoy')}${prox ? ' · ' + prox : ''}</span>
+        </div>
+        ${completo ? `<span class="f3-today-ok">${Icon.get('check', 20)}</span>` : (p.amount ? `<button class="btn-primary f3-ate" onclick="Feeding.quickAte()">${Icon.get('check', 16)} Ya comió</button>` : '')}
+      </div>`;
+    return `
+      <section class="h2-sum">
+        <div class="h2-sum-top">
+          <span class="h2-sum-ic is-primary">${Icon.get('bowl', 24)}</span>
+          <div class="h2-sum-info">
+            <div class="h2-sum-title">${sanitize(p.foodType || 'Plan de alimentación')}</div>
+            ${sub ? `<div class="h2-sum-sub">${sub}</div>` : ''}
+          </div>
+        </div>
+        <div class="f2-stats">
+          <div><span>Al día</span><b>${total ? Units.fmt(total) : '—'} ${unit}</b></div>
+          <div><span>Comidas</span><b>${comidas}</b></div>
+          <div><span>Por comida</span><b>${p.amount ? sanitize(String(p.amount)) + ' ' + unit : '—'}</b></div>
+        </div>
+        ${horas.length ? `<div class="h2-chips f2-hours">${horas.map(h => `<span class="h2-chip">${Icon.get('clock', 13)} ${sanitize(h)}</span>`).join('')}</div>` : ''}
+        ${today_}
+        <div class="h2-sum-actions">
+          <button class="h2-btn-soft" onclick="Feeding.openLog()">${Icon.get('plus', 18)} Otra cantidad</button>
+          <button class="h2-btn-soft" onclick="Feeding.openPlan()">${Icon.get('settings', 18)} Editar plan</button>
+        </div>
+      </section>`;
+  },
+
+  // "Ya comió": registra una ración del plan con la fecha de hoy
+  async quickAte() {
+    const p = this._plan;
+    if (!p || !p.amount) return;
+    showLoading(true);
+    try {
+      await subRef('feedingLog').add({ foodType: p.foodType || 'Comida', amount: parseFloat(p.amount) || null, unit: p.unit || 'g', date: today(), ate: true, quick: true, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+      if (typeof invalidateCache === 'function') invalidateCache('feedingLog');
+      showToast('Comida registrada', 'success');
+      await this.load();
+    } catch (e) { console.error(e); showToast('No se pudo registrar', 'error'); }
+    finally { showLoading(false); }
+  },
+
+  // ── Plan contra registrado ──
+  setView(v) { this._view = v === 'month' ? 'month' : 'week'; const el = document.getElementById('f3Chart'); if (el) el.outerHTML = this._chartCard(); },
+  _days() {
+    const p = this._plan, n = this._view === 'month' ? 30 : 7, out = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const date = this._addDays(today(), -i);
+      const logs = this._range.filter(l => l.date === date);
+      out.push({ date, n: logs.length, v: logs.reduce((s, l) => s + this._amountOf(l, p), 0), short: logs.some(l => l.ate === false), today: i === 0 });
+    }
+    return out;
+  },
+  _chartCard() {
+    const p = this._plan, plan = this._daily(p), unit = sanitize(String(p.unit || 'g'));
+    const days = this._days();
+    const regs = days.filter(d => d.n);
+    const head = `<div class="f3-chart-head"><h3>Plan contra registrado</h3>
+      <div class="f3-seg" role="tablist" aria-label="Período"><button role="tab" aria-selected="${this._view === 'week'}" class="${this._view === 'week' ? 'on' : ''}" onclick="Feeding.setView('week')">Semana</button><button role="tab" aria-selected="${this._view === 'month'}" class="${this._view === 'month' ? 'on' : ''}" onclick="Feeding.setView('month')">Mes</button></div></div>`;
+    if (!regs.length) {
+      return `<section class="h2-sum f3-chart" id="f3Chart">${head}<p class="f3-empty">Toca <b>Ya comió</b> cada vez que coma y aquí verás si sigue su plan.</p></section>`;
+    }
+    const W = 326, H = 150, base = 116, top = 18, P = 4;
+    const maxv = Math.max(plan * 1.12, ...days.map(d => d.v), 1);
+    const n = days.length, slot = (W - 2 * P) / n, bw = Math.min(30, slot * 0.68);
+    const y = v => base - (v / maxv) * (base - top);
+    const wd = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+    let bars = '';
+    days.forEach((d, i) => {
+      const x = P + i * slot + (slot - bw) / 2, cx = x + bw / 2;
+      if (!d.n || !d.v) bars += `<rect x="${x.toFixed(1)}" y="${base - 4}" width="${bw.toFixed(1)}" height="4" rx="2" class="f3-b-none"/>`;
+      else {
+        const cls = plan && d.v >= plan * 0.9 ? 'f3-b-full' : 'f3-b-low';
+        bars += `<rect x="${x.toFixed(1)}" y="${y(d.v).toFixed(1)}" width="${bw.toFixed(1)}" height="${(base - y(d.v)).toFixed(1)}" rx="${Math.min(7, bw / 3).toFixed(1)}" class="${cls}${d.today && plan && d.v < plan ? ' is-today' : ''}"><title>${this._short(d.date)}: ${Units.fmt(d.v)} ${unit}</title></rect>`;
+      }
+      const dt = new Date(d.date + 'T12:00:00');
+      const lab = this._view === 'week' ? wd[dt.getDay()] : ((i % 7 === 0 || d.today) ? String(dt.getDate()) : '');
+      if (lab) bars += `<text x="${cx.toFixed(1)}" y="${base + 16}" class="f3-x${d.today ? ' is-today' : ''}" text-anchor="middle">${lab}</text>`;
+      if (this._view === 'week') bars += `<text x="${cx.toFixed(1)}" y="${base + 29}" class="f3-x2" text-anchor="middle">${dt.getDate()}</text>`;
+    });
+    const line = plan ? `<line x1="0" y1="${y(plan).toFixed(1)}" x2="${W}" y2="${y(plan).toFixed(1)}" class="f3-plan"/><text x="${W}" y="${(y(plan) - 5).toFixed(1)}" class="f3-plan-t" text-anchor="end">Plan ${Units.fmt(plan)} ${unit}</text>` : '';
+    // Promedio: días con registro, sin contar hoy si aún no llega al plan
+    const forAvg = regs.filter(d => !(d.today && plan && d.v < plan));
+    const avg = forAvg.length ? forAvg.reduce((s, d) => s + d.v, 0) / forAvg.length : 0;
+    const shortDays = days.filter(d => d.short || (d.n && plan && d.v < plan * 0.9 && !d.today));
+    const lastShort = shortDays.length ? shortDays[shortDays.length - 1] : null;
+    return `<section class="h2-sum f3-chart" id="f3Chart">${head}
+      <svg class="f3-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Comida registrada contra el plan, últimos ${n} días">${line}${bars}</svg>
+      <div class="f3-legend"><span><i class="f3-l-full"></i>Completo</span><span><i class="f3-l-low"></i>Comió menos</span><span><i class="f3-l-none"></i>Sin registro</span></div>
+      <div class="f3-stats">
+        <div><span>Promedio</span><b>${forAvg.length ? Units.fmt(avg) + ' ' + unit : '—'}</b><small>${forAvg.length && plan ? Math.round(avg / plan * 100) + '% del plan' : ''}</small></div>
+        <div><span>Registrados</span><b>${regs.length} de ${n}</b><small>días</small></div>
+        <div><span>No comió todo</span><b>${shortDays.length === 1 ? '1 día' : shortDays.length + ' días'}</b><small>${lastShort ? this._short(lastShort.date) : ''}</small></div>
+      </div>
+      <p class="f3-note">El promedio cuenta los días con registro (hoy, solo si ya completó su plan).</p>
+    </section>`;
+  },
+
+  // ── Historial de dietas ──
+  _dietCard() {
+    const p = this._plan;
+    if (!p && !this._past.length) return '';
+    const node = (x, now, i) => {
+      const daily = this._daily(x), unit = sanitize(String(x.unit || 'g'));
+      const meta = [x.brand ? sanitize(x.brand) : '', daily ? Units.fmt(daily) + ' ' + unit + ' al día' : '', x.mealsPerDay ? x.mealsPerDay + (Number(x.mealsPerDay) === 1 ? ' comida' : ' comidas') : ''].filter(Boolean).join(' · ');
+      const from = now ? this._since(x) : (Health._okDate(x.from) ? x.from : '');
+      const to = now ? today() : x.to;
+      const period = now && from === today() ? 'Empieza hoy' : from ? this._short(from, true) + ' → ' + (now ? 'hoy' : this._short(to, true)) + (this._span(from, to) ? ' · ' + this._span(from, to) : '') : (now ? 'Plan actual' : 'Hasta ' + this._short(to, true));
+      return `<div class="f3-diet${now ? ' is-now' : ''}"${now ? '' : ` role="button" tabindex="0" onclick="Feeding.openPast(${i})" onkeydown="if(event.key==='Enter')Feeding.openPast(${i})"`}>
+        <span class="f3-diet-rail"><i></i></span>
+        <div class="f3-diet-body">
+          <div class="f3-diet-top"><b>${sanitize(x.foodType || 'Plan')}</b>${now ? '<span class="f3-now">Actual</span>' : ''}</div>
+          ${meta ? `<div class="f3-diet-meta">${meta}</div>` : ''}
+          <div class="f3-diet-per">${period}</div>
+          ${x.reason ? `<div class="f3-diet-why">Motivo: ${sanitize(x.reason)}</div>` : ''}
+        </div></div>`;
+    };
+    const total = (p ? 1 : 0) + this._past.length;
+    return `<section class="h2-sum f3-diets">
+      <div class="f3-chart-head"><h3>Historial de dietas</h3><span class="f3-count">${total === 1 ? '1 plan' : total + ' planes'}</span></div>
+      <div class="f3-diet-list">${p ? node(p, true) : ''}${this._past.map((x, i) => node(x, false, i)).join('')}</div>
+      ${total === 1 ? '<p class="f3-note">Cuando cambies de alimento o de cantidad, el plan anterior se guardará aquí.</p>' : ''}
+    </section>`;
+  },
+  openPast(i) {
+    const x = this._past[i];
+    if (!x) return;
+    const daily = this._daily(x);
+    const fields = Health.field('Marca', x.brand ? sanitize(x.brand) : '') +
+      Health.field('Al día', daily ? Units.fmt(daily) + ' ' + sanitize(String(x.unit || 'g')) : '') +
+      Health.field('Comidas', x.mealsPerDay ? String(x.mealsPerDay) : '') +
+      Health.field('Desde', Health._okDate(x.from) ? formatDate(x.from) : '') +
+      Health.field('Hasta', Health._okDate(x.to) ? formatDate(x.to) : '') +
+      Health.field('Motivo', x.reason ? sanitize(x.reason) : '');
+    openModal(this._dec(x.foodType || 'Plan anterior'), `
+      <div class="h2-detail">
+        <div class="h2-fields">${fields}</div>
+        <div class="h2-detail-actions">
+          <button class="h2-btn-danger" onclick="closeModal();Feeding.deletePast('${Safe.id(x.id)}')">${Icon.get('trash', 18)} Quitar del historial</button>
+        </div>
+      </div>`);
+  },
+  deletePast(id) {
+    showConfirm('¿Quitar del historial?', 'Se borra este plan anterior. No se puede deshacer.', async () => {
+      showLoading(true);
+      try { await subRef('feedingPlans').doc(id).delete(); showToast('Quitado del historial', 'info'); await this.load(); }
+      catch (e) { showToast('Error', 'error'); } finally { showLoading(false); }
+    });
   },
 
   openDetail(i) {
@@ -593,32 +786,115 @@ const Feeding = {
       </div>`);
   },
 
-  openPlan(){openModal('Plan de Alimentación',`<div class="field"><label>Tipo de alimento</label><input type="text" id="fType" placeholder="Ej: Croquetas premium"></div><div class="field"><label>Marca</label><input type="text" id="fBrand" placeholder="Ej: Royal Canin"></div><div class="field-row"><div class="field"><label>Cantidad por comida</label><input type="number" id="fAmount" placeholder="200" min="0"></div><div class="field"><label>Unidad</label><select id="fUnit"><option>g</option><option>ml</option><option>tazas</option></select></div></div><div class="field"><label>Comidas por día</label><input type="number" id="fMeals" value="2" min="1" max="6"></div><div class="field"><label>Horarios (separados por coma)</label><input type="text" id="fSched" placeholder="Ej: 8:00, 18:00"></div><button class="btn-primary btn-full" onclick="Feeding.savePlan()" style="margin-bottom:16px;">${Icon.get('check',17)} Guardar Plan</button>`);
-    // Con plan guardado: el formulario se abre con sus datos
+
+  // ── Editar plan (con historial de dietas) ──
+  openPlan() {
     const p = this._plan;
-    if (p) {
-      const dec = (x) => String(x == null ? '' : x).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
-      const set = (id, v) => { const el = document.getElementById(id); if (el && v != null && v !== '') el.value = v; };
-      set('fType', dec(p.foodType)); set('fBrand', dec(p.brand)); set('fAmount', p.amount || '');
-      set('fUnit', p.unit); set('fMeals', p.mealsPerDay);
-      set('fSched', Array.isArray(p.schedule) ? p.schedule.join(', ') : dec(p.schedule));
-    }
+    const v = (x) => Safe.attr(this._dec(x));
+    this._reason = '';
+    openModal(p ? 'Editar plan' : 'Plan de alimentación', `
+      <div class="field"><label for="fType">Tipo de alimento</label><input type="text" id="fType" placeholder="Ej: Croquetas adulto" value="${p ? v(p.foodType) : ''}" oninput="Feeding._planDiff()"></div>
+      <div class="field"><label for="fBrand">Marca</label><input type="text" id="fBrand" placeholder="Ej: Royal Canin" value="${p ? v(p.brand) : ''}" oninput="Feeding._planDiff()"></div>
+      <div class="field-row">
+        <div class="field"><label for="fAmount">Por comida</label><input type="number" id="fAmount" placeholder="200" min="0" inputmode="decimal" value="${p && p.amount ? Safe.attr(String(p.amount)) : ''}" oninput="Feeding._planDiff()"></div>
+        <div class="field"><label for="fUnit">Unidad</label><select id="fUnit" onchange="Feeding._planDiff()">${['g', 'ml', 'tazas'].map(u => `<option${p && p.unit === u ? ' selected' : ''}>${u}</option>`).join('')}</select></div>
+      </div>
+      <div class="field"><label for="fMeals">Comidas por día</label><input type="number" id="fMeals" value="${p && p.mealsPerDay ? Safe.attr(String(p.mealsPerDay)) : '2'}" min="1" max="6" inputmode="numeric" oninput="Feeding._planDiff()"></div>
+      <div class="field"><label for="fSched">Horarios (separados por coma)</label><input type="text" id="fSched" placeholder="Ej: 7:00 am, 6:00 pm" value="${p ? v(Array.isArray(p.schedule) ? p.schedule.join(', ') : (p.schedule || '')) : ''}"></div>
+      <div id="fDiff"></div>
+      <button class="btn-primary btn-full" id="fSave" onclick="Feeding.savePlan()" style="margin-bottom:16px;">${Icon.get('check',17)} Guardar plan</button>`);
+    this._planDiff();
+  },
+  _planForm() {
+    const g = (id) => (document.getElementById(id) || {}).value || '';
+    return { foodType: sanitize(g('fType').trim()), brand: sanitize(g('fBrand').trim()), amount: parseFloat(g('fAmount')) || 0, unit: g('fUnit') || 'g', mealsPerDay: parseInt(g('fMeals'), 10) || 2, schedRaw: g('fSched') };
+  },
+  // Cambio "de verdad" (alimento, marca, cantidad, unidad o comidas): el plan anterior pasa al historial
+  _changes(p, f) {
+    if (!p) return [];
+    const out = [];
+    if (String(p.foodType || '') !== f.foodType) out.push('el alimento');
+    if (String(p.brand || '') !== f.brand) out.push('la marca');
+    const d0 = this._daily(p), d1 = f.amount * f.mealsPerDay;
+    if (Math.abs(d0 - d1) > 0.001 || (p.unit || 'g') !== f.unit) out.push('qty');
+    else if ((parseInt(p.mealsPerDay, 10) || 1) !== f.mealsPerDay) out.push('las comidas');
+    return out;
+  },
+  _planDiff() {
+    const host = document.getElementById('fDiff'); if (!host) return;
+    const p = this._plan, f = this._planForm(), ch = this._changes(p, f);
+    const btn = document.getElementById('fSave');
+    if (!ch.length) { host.innerHTML = ''; if (btn) btn.innerHTML = Icon.get('check', 17) + ' Guardar plan'; return; }
+    const parts = ch.map(c => c === 'qty' ? 'la cantidad' : c);
+    const title = 'Cambió ' + (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' y ' + parts[parts.length - 1] : parts[0]);
+    const qty = ch.includes('qty') ? `<p class="f3-diff-p">${Units.fmt(this._daily(p))} ${sanitize(p.unit || 'g')} → <b>${Units.fmt(f.amount * f.mealsPerDay)} ${sanitize(f.unit)}</b> al día. ` : '<p class="f3-diff-p">';
+    host.innerHTML = `<div class="f3-diff">
+      <div class="f3-diff-h">${Icon.get('timeline', 18)}<span>${title}</span></div>
+      ${qty}El plan anterior se guardará en el historial de dietas.</p>
+      <div class="f3-diff-lab">¿Por qué el cambio? (opcional)</div>
+      <div class="c3-chips" role="radiogroup" aria-label="Motivo">${this.REASONS.map(r => `<button type="button" role="radio" aria-checked="${this._reason === r}" class="c3-chip${this._reason === r ? ' on' : ''}" onclick="Feeding.pickReason(this)">${r}</button>`).join('')}</div>
+      ${this._reason === 'Otro' ? `<input type="text" id="fReasonTxt" maxlength="80" placeholder="Escribe el motivo" value="${Safe.attr(this._reasonTxt || '')}" oninput="Feeding._reasonTxt=this.value">` : ''}
+      <p class="f3-note">Si solo corriges un horario, no se crea un plan nuevo.</p>
+    </div>`;
+    if (btn) btn.innerHTML = Icon.get('check', 17) + ' Guardar plan nuevo';
+  },
+  pickReason(btn) {
+    const r = btn.textContent;
+    this._reason = this._reason === r ? '' : r;
+    this._planDiff();
+    if (this._reason === 'Otro') setTimeout(() => { const t = document.getElementById('fReasonTxt'); if (t) t.focus(); }, 30);
+  },
+  async savePlan() {
+    const f = this._planForm();
+    if (!f.foodType) { markInvalid('fType', 'El tipo de alimento es requerido'); return; }
+    const p = this._plan;
+    const ch = this._changes(p, f);
+    const reason = this._reason === 'Otro' ? sanitize(String(this._reasonTxt || '').trim()).slice(0, 80) || 'Otro' : this._reason;
+    showLoading(true);
+    try {
+      const data = { foodType: f.foodType, brand: f.brand, amount: f.amount, unit: f.unit, mealsPerDay: f.mealsPerDay,
+        schedule: f.schedRaw ? f.schedRaw.split(',').map(x => sanitize(x.trim())).filter(Boolean) : [],
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+      if (p && ch.length) {
+        // El plan anterior pasa al historial y el nuevo empieza hoy
+        const from = this._since(p);
+        await subRef('feedingPlans').add({ foodType: p.foodType || '', brand: p.brand || '', amount: parseFloat(p.amount) || 0, unit: p.unit || 'g',
+          mealsPerDay: parseInt(p.mealsPerDay, 10) || 1, schedule: Array.isArray(p.schedule) ? p.schedule : [], from: from || '',
+          to: from === today() ? today() : this._addDays(today(), -1), reason: p.reason || '', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        data.since = today();
+        data.reason = reason || '';
+      } else if (!p) {
+        data.since = today();
+        data.reason = '';
+      } else if (!Health._okDate(p.since)) {
+        data.since = this._since(p) || today();
+      }
+      await subRef('feedingPlan').doc('current').set(data, { merge: true });
+      if (typeof invalidateCache === 'function') invalidateCache('feedingPlan');
+      closeModal();
+      showToast(p && ch.length ? 'Plan nuevo guardado' : 'Plan guardado', 'success');
+      await this.load();
+    } catch(e) { console.error(e); showToast('Error','error'); } finally { showLoading(false); }
   },
 
-  async savePlan(){const type=document.getElementById('fType').value.trim();if(!type){markInvalid('fType','El tipo de alimento es requerido');return;}const s=document.getElementById('fSched').value;showLoading(true);try{await subRef('feedingPlan').doc('current').set({foodType:sanitize(type),brand:sanitize(document.getElementById('fBrand').value.trim()),amount:parseFloat(document.getElementById('fAmount').value)||0,unit:document.getElementById('fUnit').value,mealsPerDay:parseInt(document.getElementById('fMeals').value)||2,schedule:s?s.split(',').map(x=>x.trim()).filter(Boolean):[],updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});closeModal();showToast('Plan guardado','success');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}},
-
-  openLog(idx){const d=(typeof idx==='number'&&this._logs[idx])||null;this._editId=d?d.id:null;openModal(d?'Editar comida':'Registrar Comida',`<div class="field"><label>Alimento</label><input type="text" id="flType" placeholder="Ej: Croquetas"></div><div class="field-row"><div class="field"><label>Cantidad</label><input type="number" id="flAmt" placeholder="200" min="0"></div><div class="field"><label>Unidad</label><select id="flUnit"><option>g</option><option>ml</option><option>tazas</option></select></div></div><div class="field"><label>Fecha</label><input type="date" id="flDate" value="${today()}"></div><div class="field"><label>¿Comió todo?</label><select id="flAte"><option value="true">Sí, comió todo</option><option value="false">No comió todo</option></select></div><button class="btn-primary btn-full" onclick="Feeding.saveLog()" style="margin-bottom:16px;">${Icon.get('check',17)} Registrar</button>`);
+  _openLogBase(idx){const d=(typeof idx==='number'&&this._logs[idx])||null;this._editId=d?d.id:null;openModal(d?'Editar comida':'Registrar Comida',`<div class="field"><label>Alimento</label><input type="text" id="flType" placeholder="Ej: Croquetas"></div><div class="field-row"><div class="field"><label>Cantidad</label><input type="number" id="flAmt" placeholder="200" min="0"></div><div class="field"><label>Unidad</label><select id="flUnit"><option>g</option><option>ml</option><option>tazas</option></select></div></div><div class="field"><label>Fecha</label><input type="date" id="flDate" value="${today()}"></div><div class="field"><label>¿Comió todo?</label><select id="flAte"><option value="true">Sí, comió todo</option><option value="false">No comió todo</option></select></div><button class="btn-primary btn-full" onclick="Feeding.saveLog()" style="margin-bottom:16px;">${Icon.get('check',17)} Registrar</button>`);
     if (d) { const dec=(x)=>String(x==null?'':x).replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#0?39;/g,"'"); const set=(id,v)=>{const el=document.getElementById(id);if(el&&v!=null&&v!=='')el.value=v;}; set('flType',dec(d.foodType)); set('flAmt',d.amount); set('flUnit',d.unit); set('flDate',d.date); set('flAte',d.ate===false?'false':'true'); }
   },
 
   async saveLog(){showLoading(true);try{const data={foodType:sanitize(document.getElementById('flType').value.trim())||'Comida',amount:parseFloat(document.getElementById('flAmt').value)||null,unit:document.getElementById('flUnit').value,date:document.getElementById('flDate').value,ate:document.getElementById('flAte').value==='true'};if(this._editId){await subRef('feedingLog').doc(this._editId).update(data);this._editId=null;}else{data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await subRef('feedingLog').add(data);}closeModal();showToast('Registrado','success');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}},
 
   delete(id){showConfirm('¿Eliminar?','No se puede deshacer.',async()=>{showLoading(true);try{await subRef('feedingLog').doc(id).delete();showToast('Eliminado','info');await this.load();}catch(e){showToast('Error','error');}finally{showLoading(false);}});},
+
+  openLog(idx) {
+    this._openLogBase(idx);
+    // Registro nuevo: se propone la ración del plan
+    if (typeof idx !== 'number' && this._plan) {
+      const p = this._plan, set = (id, v) => { const el = document.getElementById(id); if (el && v != null && v !== '') el.value = v; };
+      set('flType', this._dec(p.foodType)); set('flAmt', p.amount || ''); set('flUnit', p.unit);
+    }
+  },
 };
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// 🛁 Care — Cuidados
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 const Care = {
   TYPES:{'Baño':'droplet','Corte de uñas':'scissors','Cepillado':'brush','Limpieza de oídos':'ear','Limpieza dental':'tooth','Otro':'sparkles'},
   SHORT:{'Baño':'Baño','Corte de uñas':'Uñas','Cepillado':'Cepillado','Limpieza de oídos':'Oídos','Limpieza dental':'Dientes','Otro':'Otro'},

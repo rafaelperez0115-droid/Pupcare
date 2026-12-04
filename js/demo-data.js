@@ -248,7 +248,7 @@ async function resetDemoData() {
       // Borrar todas las mascotas del usuario demo y sus subcolecciones
       const pets = await db.collection('pets').where('ownerId','==',currentUser.uid).get();
       for (const petDoc of pets.docs) {
-        const subcols = ['vaccines','dewormings','vetVisits','medications','behaviorNotes','activities','tasks','care','photos','weightHistory','heightHistory','expenses','feedingPlan','feedingLog','growthAnalysis','diary'];
+        const subcols = ['vaccines','dewormings','vetVisits','medications','behaviorNotes','activities','tasks','care','photos','weightHistory','heightHistory','expenses','feedingPlan','feedingPlans','feedingLog','growthAnalysis','diary'];
         for (const col of subcols) {
           const items = await db.collection('pets').doc(petDoc.id).collection(col).get();
           if (!items.empty) {
