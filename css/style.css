@@ -5071,3 +5071,67 @@ span.gs-cam-alt { background: none; }
 .c3-form { display: flex; flex-direction: column; gap: 4px; }
 .c3-intro { margin: 0 0 8px; font-size: 0.88rem; color: var(--text2); line-height: 1.5; }
 .c3-form .h2-btn-danger { margin-top: 8px; }
+
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   v63 · COMIDA: hoy, plan contra registrado, historial de dietas
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.f3-today { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: rgba(var(--primary-rgb), 0.1); }
+.f3-today.is-done { background: rgba(var(--success-rgb), 0.1); }
+.f3-today-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.f3-today-info b { font-size: 0.95rem; }
+.f3-today-info span { font-size: 0.8rem; color: var(--text2); }
+.f3-ate { width: auto !important; min-height: 44px; padding: 0 14px; border-radius: 12px; margin: 0; display: flex; align-items: center; gap: 6px; font-size: 0.88rem; flex-shrink: 0; }
+.f3-today-ok { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #6EE7B7; background: rgba(var(--success-rgb), 0.16); flex-shrink: 0; }
+.f3-chart, .f3-diets { gap: 12px; }
+.f3-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.f3-chart-head h3 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+.f3-seg { display: flex; padding: 3px; border-radius: 12px; background: var(--card2); }
+.f3-seg button { min-height: 34px; padding: 0 12px; border-radius: 9px; font-size: 0.82rem; font-weight: 600; color: var(--text2); }
+.f3-seg button.on { background: rgba(255,255,255,0.1); color: var(--text); font-weight: 700; }
+.f3-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.f3-plan { stroke: var(--primary-light); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.f3-plan-t { fill: var(--primary-light); font-size: 10.5px; font-weight: 700; }
+.f3-b-full { fill: var(--primary); }
+.f3-b-low { fill: #FBBF24; }
+.f3-b-none { fill: var(--card2); }
+.f3-svg .is-today { opacity: 0.55; }
+.f3-x { fill: var(--text3); font-size: 11px; font-weight: 600; }
+.f3-x.is-today { fill: var(--text); font-weight: 800; opacity: 1; }
+.f3-x2 { fill: var(--text3); font-size: 10px; opacity: 0.75; }
+.f3-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.74rem; color: var(--text2); }
+.f3-legend span { display: flex; align-items: center; gap: 6px; }
+.f3-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.f3-l-full { background: var(--primary); }
+.f3-l-low { background: #FBBF24; }
+.f3-l-none { height: 3px !important; background: var(--card2); box-shadow: inset 0 0 0 1px var(--border); }
+.f3-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.f3-stats div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.f3-stats span { font-size: 0.72rem; color: var(--text3); }
+.f3-stats b { font-size: 1rem; font-weight: 800; }
+.f3-stats small { font-size: 0.72rem; color: var(--text2); min-height: 1em; }
+.f3-note { margin: 0; font-size: 0.74rem; color: var(--text3); line-height: 1.45; }
+.f3-empty { margin: 0; padding: 18px 8px; text-align: center; font-size: 0.88rem; color: var(--text2); }
+.f3-count { font-size: 0.82rem; color: var(--text3); }
+.f3-diet-list { display: flex; flex-direction: column; }
+.f3-diet { display: flex; gap: 12px; cursor: pointer; border-radius: 12px; }
+.f3-diet.is-now { cursor: default; }
+.f3-diet:focus-visible { outline: 2px solid var(--primary-light); outline-offset: 2px; }
+.f3-diet-rail { width: 14px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
+.f3-diet-rail i { width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; background: #4B4870; flex-shrink: 0; }
+.f3-diet.is-now .f3-diet-rail i { background: var(--primary); box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.25); }
+.f3-diet-rail::after { content: ''; flex: 1; width: 2px; background: var(--border); margin-top: 4px; }
+.f3-diet:last-child .f3-diet-rail::after { display: none; }
+.f3-diet-body { flex: 1; min-width: 0; padding-bottom: 16px; }
+.f3-diet:last-child .f3-diet-body { padding-bottom: 0; }
+.f3-diet-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.f3-diet-top b { font-size: 0.95rem; }
+.f3-now { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; padding: 3px 8px; border-radius: var(--radius-pill); color: var(--primary-light); background: rgba(var(--primary-rgb), 0.2); }
+.f3-diet-meta { font-size: 0.82rem; color: var(--text); margin-top: 2px; }
+.f3-diet-per { font-size: 0.76rem; color: var(--text3); margin-top: 2px; }
+.f3-diet-why { margin-top: 6px; padding: 7px 10px; border-radius: 10px; background: var(--card2); font-size: 0.8rem; color: var(--text2); }
+.f3-diff { margin: 2px 0 16px; padding: 14px; border-radius: 18px; background: var(--card2); display: flex; flex-direction: column; gap: 10px; }
+.f3-diff-h { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+.f3-diff-h svg { color: var(--primary-light); }
+.f3-diff-p { margin: 0; font-size: 0.86rem; line-height: 1.5; color: var(--text); }
+.f3-diff-lab { font-size: 0.8rem; font-weight: 700; color: var(--text2); }
