@@ -1336,6 +1336,13 @@ function setupBackGesture() {
         return;
       }
 
+      // 0a) Cámara de la etiqueta de vacuna (pasaporte)
+      if (document.getElementById('ppCam') && typeof Passport !== 'undefined') {
+        Passport.closeScan();
+        history.pushState({ pupcare: true }, '');
+        return;
+      }
+
       // 0b) Visor de un adjunto de salud
       const attV = document.getElementById('attViewer');
       if (attV && attV.style.display !== 'none' && typeof Health !== 'undefined') {

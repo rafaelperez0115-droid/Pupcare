@@ -236,7 +236,8 @@ const Health = {
     if (tab === 'vaccines') {
       const brand = (r.items.find(x => x.brand) || {}).brand || '';
       const notes = r.items.map(x => x.notes).filter(Boolean)[0] || '';
-      fields = f('Aplicada', fecha(r.date) || 'Sin fecha') + f('Próxima', next(r.nextDate), nextCls(r.nextDate)) + f('Marca', brand ? sanitize(brand) : '');
+      const lot = (r.items.find(x => x.lot) || {}).lot || '';
+      fields = f('Aplicada', fecha(r.date) || 'Sin fecha') + f('Próxima', next(r.nextDate), nextCls(r.nextDate)) + f('Marca', brand ? sanitize(brand) : '') + f('Lote', lot ? sanitize(lot) : '');
       if (notes) extra += `<p class="h2-note">${sanitize(notes)}</p>`;
       if (r.items.length > 1) {
         extra += `<div class="h2-sec-lab">Protege contra</div><ul class="h2-dis">${r.items.map(x => `

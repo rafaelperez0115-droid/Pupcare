@@ -62,22 +62,60 @@ const PDF_ICONS = {
   paw:         '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="4" cy="8" r="2"/><circle cx="7" cy="14" r="2"/><path d="M8 22a5 5 0 0 1-1-9.5A5 5 0 0 1 16 12a5 5 0 0 1 0 10Z" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
 };
 
-async function exportHistoryPDF() {
+// ── v66: elegir estilo (oscuro como la app o claro para imprimir) ──
+function exportHistoryPDF(mode) {
   if (!PET_ID || !Profile.data) { showToast('Primero configura el perfil de tu mascota','error'); return; }
+  if (mode !== 'dark' && mode !== 'light') {
+    if (typeof closeSettings === 'function') closeSettings();
+    Libs.warm && Libs.warm();
+    openModal('Historial médico', `
+      <div class="pdf-pick">
+        <p class="pdf-pick-intro">Elige cómo quieres el PDF. Los dos llevan el color que elegiste en Ajustes.</p>
+        <button type="button" class="pdf-opt" onclick="closeModal();setTimeout(()=>exportHistoryPDF('dark'),280)">
+          <span class="pdf-opt-prev is-dark"><i></i><b></b><b></b><b></b></span>
+          <span class="pdf-opt-txt"><b>Como la app</b><small>Fondo oscuro. Para enviarlo por WhatsApp o verlo en pantalla.</small></span>
+          ${Icon.get('chevronRight', 18)}
+        </button>
+        <button type="button" class="pdf-opt" onclick="closeModal();setTimeout(()=>exportHistoryPDF('light'),280)">
+          <span class="pdf-opt-prev is-light"><i></i><b></b><b></b><b></b></span>
+          <span class="pdf-opt-txt"><b>Para imprimir</b><small>Fondo blanco. Gasta mucha menos tinta en la clínica.</small></span>
+          ${Icon.get('chevronRight', 18)}
+        </button>
+      </div>`);
+    return;
+  }
+  return _exportHistoryPDF(mode);
+}
+
+function _pdfPalette(mode) {
+  const hex = (h) => { const n = parseInt(String(h).slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const P = THEME.primary || '#8B5CF6';
+  const dark = mode === 'dark';
+  return dark ? {
+    mode, dark, BG: '#0D0F1E', CARD: '#14141F', CARD2: '#1A1A28', INK: '#F5F3FF', MUT: '#9C9AB4', LINE: '#26253A',
+    P, PL: THEME.primaryLight || '#A78BFA', PRGB: hex(P).join(','), bgRGB: [13, 15, 30], footRGB: [156, 154, 180],
+    tone: { ok: ['rgba(52,211,153,0.16)', '#6EE7B7'], warn: ['rgba(251,191,36,0.16)', '#FCD34D'], bad: ['rgba(248,113,113,0.16)', '#FCA5A5'], mut: ['rgba(255,255,255,0.08)', '#B8B8CC'] },
+  } : {
+    mode, dark, BG: '#FFFFFF', CARD: '#F7F6FB', CARD2: '#EFEDF6', INK: '#14141F', MUT: '#5E5D70', LINE: '#E6E4EE',
+    P, PL: THEME.primaryDark || P, PRGB: hex(P).join(','), bgRGB: [255, 255, 255], footRGB: [94, 93, 112],
+    tone: { ok: ['#E7F8F0', '#0F7A55'], warn: ['#FFF4DB', '#9A5B00'], bad: ['#FDE8E8', '#B42318'], mut: ['#F1F0F5', '#5B5B70'] },
+  };
+}
+
+async function _exportHistoryPDF(mode) {
   if (!Libs.ready()) {
     showLoading(true);
     try { await Libs.load(); }
     catch (e) { showLoading(false); showToast('No se pudo cargar el generador de PDF. Revisa tu conexión e intenta de nuevo.','error'); return; }
     showLoading(false);
   }
-
-  closeSettings();
+  if (typeof closeSettings === 'function') closeSettings();
   showLoading(true);
   showToast('Generando el historial en PDF...', 'info', 10000);
 
   try {
     const pet = Profile.data;
-
+    const C = _pdfPalette(mode);
     const [vacSnap, dewSnap, vetSnap, medSnap, weightSnap, notesSnap, heightSnap, expSnap] = await Promise.all([
       subRef('vaccines').orderBy('date','desc').get(),
       subRef('dewormings').orderBy('date','desc').get(),
@@ -89,28 +127,16 @@ async function exportHistoryPDF() {
       subRef('expenses').get().catch(() => ({ docs: [], empty: true })),
     ]);
 
-    // Foto en base64 (para evitar problemas CORS en html2canvas)
     let petPhoto = null;
-    if (pet.photoUrl) {
-      try { petPhoto = await loadImageAsBase64(pet.photoUrl); } catch(e) {}
-    }
-
-    // Próxima vacuna
-    let nextVax = null;
-    vacSnap.docs.forEach(d => { const nd=d.data().nextDate; if(nd&&(!nextVax||nd<nextVax)) nextVax=nd; });
-    const lastDew = dewSnap.empty ? null : dewSnap.docs[0].data();
+    if (pet.photoUrl) { try { petPhoto = await loadImageAsBase64(pet.photoUrl); } catch(e) {} }
     const now = new Date();
 
-    // Weights
-    const _uw = Units.prefWeight();   // todos los pesos en una sola unidad (el historial puede mezclar kg y lb)
+    const _uw = Units.prefWeight();
     const r1 = (x) => (typeof x === 'number' && isFinite(x)) ? Math.round(x * 10) / 10 : x;
     const weights = weightSnap.docs.map(d => ({ weight:r1(Units.weight(d.data().weight, d.data().unit||'kg', _uw)), date:d.data().date||'', unit:_uw }));
-
-    // Alturas
     const _uh = Units.prefHeight();
     const heights = heightSnap.docs.map(d => ({ height:r1(Units.height(d.data().height, d.data().unit||'cm', _uh)), date:d.data().date||'', unit:_uh }));
 
-    // Gastos del año en curso, por categoría
     const thisYear = String(now.getFullYear());
     const expByCat = {};
     let expTotal = 0;
@@ -123,66 +149,65 @@ async function exportHistoryPDF() {
       expByCat[cat] = (expByCat[cat]||0) + amt;
     });
 
-    // Construir el HTML del reporte
-    const reportHTML = buildReportHTML({ pet, petPhoto, vacSnap, dewSnap, vetSnap, medSnap, notesSnap, weights, heights, expByCat, expTotal, thisYear, nextVax, lastDew, now });
+    const reportHTML = buildReportHTML({ pet, petPhoto, vacSnap, dewSnap, vetSnap, medSnap, notesSnap, weights, heights, expByCat, expTotal, thisYear, now, C });
 
-    // Contenedor oculto
     const container = document.createElement('div');
-    container.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;background:#FFFFFF;';
+    container.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;background:' + C.BG + ';';
     container.innerHTML = reportHTML;
     document.body.appendChild(container);
-
-    // Esperar a que la imagen cargue
     await new Promise(r => setTimeout(r, 300));
 
-    // Puntos donde se puede cortar la página sin partir una fila o un bloque
     const root = container.firstElementChild;
     const top0 = root.getBoundingClientRect().top;
     const cortes = [...root.querySelectorAll('[data-blk]')].map(el => Math.round(el.getBoundingClientRect().top - top0) - 6);
     const altoHoja = root.getBoundingClientRect().height || 1;
 
-    // Capturar con html2canvas
-    const canvas = await html2canvas(root, {
-      scale: 2,
-      backgroundColor: '#FFFFFF',
-      logging: false,
-      useCORS: true,
-      allowTaint: true,
-    });
-
+    const canvas = await html2canvas(root, { scale: 2, backgroundColor: C.BG, logging: false, useCORS: true, allowTaint: true });
     document.body.removeChild(container);
 
-    // Generar PDF en A4 a lo ancho de la hoja; si no cabe, sigue en otra página
-    // cortando solo entre bloques (nunca a la mitad de una fila).
+    // A4 con pie propio en cada hoja ("Página X de N")
     const { jsPDF } = window.jspdf;
-    const PAGE_W = 210, PAGE_H = 297; // A4 en mm
+    const PAGE_W = 210, PAGE_H = 297, FOOT = 14;              // mm (FOOT = espacio del pie)
     const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
-    const escala = canvas.height / altoHoja;                 // px de la captura por px de la hoja
-    const paginaPx = Math.floor(canvas.width * PAGE_H / PAGE_W);
+    const escala = canvas.height / altoHoja;
+    const paginaPx = Math.floor(canvas.width * (PAGE_H - FOOT) / PAGE_W);
     const puntos = cortes.map(c => Math.round(c * escala)).filter(c => c > 0 && c < canvas.height).sort((a, b) => a - b);
-    let inicio = 0, pagina = 0;
+    const trozos = [];
+    let inicio = 0;
     while (inicio < canvas.height - 2) {
       let fin = Math.min(canvas.height, inicio + paginaPx);
       if (fin < canvas.height) {
         const mejor = puntos.filter(c => c > inicio + paginaPx * 0.5 && c <= fin).pop();
         if (mejor) fin = mejor;
       }
-      const trozo = document.createElement('canvas');
-      trozo.width = canvas.width; trozo.height = fin - inicio;
-      const cx = trozo.getContext('2d');
-      cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, trozo.width, trozo.height);
-      cx.drawImage(canvas, 0, inicio, canvas.width, fin - inicio, 0, 0, canvas.width, fin - inicio);
-      if (pagina > 0) pdf.addPage();
-      pdf.addImage(trozo.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, PAGE_W, (fin - inicio) * PAGE_W / canvas.width);
-      inicio = fin; pagina++;
+      trozos.push([inicio, fin]);
+      inicio = fin;
     }
+    const total = trozos.length;
+    trozos.forEach(([a, b], i) => {
+      if (i > 0) pdf.addPage();
+      pdf.setFillColor(C.bgRGB[0], C.bgRGB[1], C.bgRGB[2]);
+      pdf.rect(0, 0, PAGE_W, PAGE_H, 'F');
+      const trozo = document.createElement('canvas');
+      trozo.width = canvas.width; trozo.height = b - a;
+      const cx = trozo.getContext('2d');
+      cx.fillStyle = C.BG; cx.fillRect(0, 0, trozo.width, trozo.height);
+      cx.drawImage(canvas, 0, a, canvas.width, b - a, 0, 0, canvas.width, b - a);
+      pdf.addImage(trozo.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, PAGE_W, (b - a) * PAGE_W / canvas.width);
+      // Pie
+      pdf.setDrawColor(C.dark ? 38 : 230, C.dark ? 37 : 228, C.dark ? 58 : 238);
+      pdf.setLineWidth(0.2);
+      pdf.line(14, PAGE_H - 10.5, PAGE_W - 14, PAGE_H - 10.5);
+      pdf.setFontSize(7.5);
+      pdf.setTextColor(C.footRGB[0], C.footRGB[1], C.footRGB[2]);
+      pdf.text('Datos registrados por el propietario en PupCare. No sustituye la valoración veterinaria.', 14, PAGE_H - 6);
+      pdf.text('Página ' + (i + 1) + ' de ' + total, PAGE_W - 14, PAGE_H - 6, { align: 'right' });
+    });
 
-    const fileName = `Historial_${pet.name.replace(/\s+/g,'_')}_${localISO(now)}.pdf`;
+    const fileName = `Historial_${String(pet.name || 'mascota').replace(/\s+/g,'_')}_${localISO(now)}${mode === 'light' ? '_imprimir' : ''}.pdf`;
     pdf.save(fileName);
-
     showLoading(false);
-    showToast('Reporte generado', 'success');
-
+    showToast('Historial generado', 'success');
   } catch(e) {
     console.error('Error generando PDF:', e);
     showLoading(false);
@@ -192,24 +217,15 @@ async function exportHistoryPDF() {
 
 function buildReportHTML(d) {
   const { pet, petPhoto, vacSnap, dewSnap, vetSnap, medSnap, notesSnap, weights, heights, expByCat, expTotal, thisYear, now } = d;
-
-  // Hoja clara para imprimir: tinta negra y un solo color de acento (el que eligió el usuario)
-  const P = THEME.primaryDark || THEME.primary, INK = '#14141F', MUTED = '#5E5D70', LINE = '#E6E4EE', SOFT = '#F6F5FA';
-  const OK = '#047857', WARN = '#B45309', BAD = '#B91C1C';
+  const C = d.C || _pdfPalette('light');
+  const { BG, CARD, CARD2, INK, MUT, LINE, P, PL, PRGB } = C;
   const fmtMoney = (n) => 'RD$' + (parseFloat(n)||0).toLocaleString('es-DO', { minimumFractionDigits: 2 });
   const okDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
-  const fd = (s) => okDate(s) ? formatDate(s) : '—';
+  const fd = (s) => okDate(s) ? formatDate(s).replace(/ de /g, ' ') : '—';
   const dias = (s) => { const t = new Date(now); t.setHours(0,0,0,0); return Math.round((new Date(s + 'T00:00:00') - t) / 86400000); };
   const esc = (x) => sanitize(String(x == null ? '' : x));
-
-  // ── Estado de una lista con "próxima" (vacunas / desparasitación) ──
-  const estado = (docs, vacio) => {
-    if (!docs.length) return { tone: MUTED, txt: vacio, sub: '' };
-    const fut = docs.map(x => x.nextDate).filter(s => okDate(s) && dias(s) >= 0).sort();
-    if (fut.length) { const dd = dias(fut[0]); return { tone: dd <= 15 ? WARN : OK, txt: dd <= 15 ? (dd === 0 ? 'Toca hoy' : `Próxima en ${dd} días`) : 'Al día', sub: 'Próxima: ' + fd(fut[0]) }; }
-    if (docs.some(x => okDate(x.nextDate))) return { tone: BAD, txt: 'Vencida', sub: 'Requiere nueva dosis' };
-    return { tone: OK, txt: 'Al día', sub: 'Sin próxima fecha registrada' };
-  };
+  const pill = (t, tone) => { const c = C.tone[tone] || C.tone.mut; return `<span style="display:inline-block;height:24px;line-height:18px;padding:0 10px;margin-right:6px;box-sizing:border-box;border-radius:8px;background:${c[0]};color:${c[1]};font-size:11px;font-weight:800;white-space:nowrap;vertical-align:middle;">${t}</span>`; };
+  const ic = (name, size, col) => (typeof Icon !== 'undefined' && Icon.get) ? Icon.get(name, size || 17).replace(/currentColor/g, col || PL) : '';   // color explícito: html2canvas no hereda currentColor en SVG
 
   const vac = vacSnap.docs.map(x => x.data());
   const dew = dewSnap.docs.map(x => x.data());
@@ -220,170 +236,198 @@ function buildReportHTML(d) {
   const vets = vetSnap.docs.map(x => x.data());
   const notes = notesSnap.docs.map(x => x.data()).slice(0, 5);
 
-  // Vacunas agrupadas por aplicación (una polivalente = una fila)
+  // ── Estado general (vacunas / desparasitación) ──
+  const estado = (docs) => {
+    if (!docs.length) return { tone: 'mut', txt: 'Sin registros' };
+    const fut = docs.map(x => x.nextDate).filter(s => okDate(s) && dias(s) >= 0).sort();
+    if (fut.length) { const dd = dias(fut[0]); return dd <= 15 ? { tone: 'warn', txt: dd === 0 ? 'Toca hoy' : `Próxima en ${dd} días` } : { tone: 'ok', txt: 'Al día' }; }
+    if (docs.some(x => okDate(x.nextDate))) return { tone: 'bad', txt: 'Vencida' };
+    return { tone: 'ok', txt: 'Al día' };
+  };
+  // Estado de una fila: al día / próxima / vencida / reemplazada (hay una posterior del mismo tipo)
+  const estadoFila = (next, laterExists) => {
+    if (okDate(next)) {
+      const dd = dias(next);
+      if (dd >= 0) return dd <= 15 ? pill(dd === 0 ? 'Toca hoy' : 'En ' + dd + ' días', 'warn') : pill('Al día', 'ok');
+      return laterExists ? pill('Reemplazada', 'mut') : pill('Vencida', 'bad');
+    }
+    return laterExists ? pill('Reemplazada', 'mut') : pill('Sin próxima', 'mut');
+  };
+
+  // Vacunas agrupadas por aplicación
   const grupos = {};
   vac.forEach(v => { const k = v.date || 'sin-fecha'; (grupos[k] = grupos[k] || []).push(v); });
   const aplicaciones = Object.entries(grupos).sort(([a], [b]) => b.localeCompare(a));
-
-  const stVac = estado(vac, 'Sin registros');
-  const stDew = estado(dew, 'Sin registros');
+  const stVac = estado(vac), stDew = estado(dew);
   const activos = meds.filter(m => m._active);
+  const lastVet = vets.find(v => okDate(v.date));
 
   // ── Piezas ──
-  const th = (t, w) => `<th style="text-align:left;font-size:11px;font-weight:700;color:${MUTED};text-transform:uppercase;letter-spacing:0.6px;padding:0 10px 8px 0;${w ? 'width:' + w + ';' : ''}border-bottom:2px solid ${INK};">${t}</th>`;
-  const td = (t, extra) => `<td style="font-size:13px;color:${INK};padding:9px 10px 9px 0;vertical-align:top;line-height:1.4;${extra || ''}">${t}</td>`;
-  const fila = (celdas, i) => `<tr ${i ? 'data-blk ' : ''}style="border-bottom:1px solid ${LINE};">${celdas}</tr>`;
-  const seccion = (titulo, extra, cabeza, filas) => `
-    <div data-blk style="margin-top:26px;">
-      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px;">
-        <div style="font-size:18px;font-weight:800;color:${INK};">${titulo}</div>
-        ${extra ? `<div style="font-size:12px;color:${MUTED};">${extra}</div>` : ''}
-      </div>
-      <table style="width:100%;border-collapse:collapse;">
-        <thead><tr>${cabeza}</tr></thead>
-        <tbody>${filas}</tbody>
-      </table>
+  const sec = (icon, title, meta) => `
+    <div data-blk style="display:flex;align-items:center;gap:12px;margin:30px 0 12px;">
+      <span style="width:34px;height:34px;border-radius:11px;background:rgba(${PRGB},${C.dark ? 0.18 : 0.12});display:flex;align-items:center;justify-content:center;color:${PL};flex-shrink:0;">${ic(icon, 18)}</span>
+      <span style="font-size:18px;line-height:20px;padding-bottom:6px;font-weight:800;color:${INK};white-space:nowrap;">${title}</span>
+      <span style="flex:1;height:1px;background:${LINE};"></span>
+      ${meta ? `<span style="font-size:12px;line-height:14px;padding-bottom:5px;color:${MUT};white-space:nowrap;">${meta}</span>` : ''}
     </div>`;
-  const estadoCelda = (label, st) => `
-    <div style="flex:1;padding:14px 16px;border:1px solid ${LINE};border-radius:12px;background:${SOFT};">
-      <div style="font-size:11px;font-weight:700;color:${MUTED};text-transform:uppercase;letter-spacing:0.6px;">${label}</div>
-      <div style="display:flex;align-items:center;gap:7px;margin-top:6px;">
-        <span style="width:9px;height:9px;border-radius:50%;background:${st.tone};flex-shrink:0;"></span>
-        <span style="font-size:16px;font-weight:800;color:${st.tone};">${st.txt}</span>
-      </div>
-      ${st.sub ? `<div style="font-size:12px;color:${MUTED};margin-top:4px;">${st.sub}</div>` : ''}
-    </div>`;
+  const table = (cols, rows) => `
+    <table style="width:100%;border-collapse:separate;border-spacing:0;background:${CARD};border-radius:14px;overflow:hidden;">
+      <thead><tr>${cols.map(([t, w]) => `<th style="text-align:left;padding:10px 12px;font-size:10.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:${MUT};${w ? 'width:' + w + ';' : ''}">${t}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map((r, i) => `<tr data-blk style="${i % 2 ? 'background:' + CARD2 + ';' : ''}">${r.map(c => `<td style="padding:10px 12px;font-size:13px;color:${INK};border-top:1px solid ${LINE};vertical-align:top;line-height:1.4;">${c}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table>`;
+  const sub2 = (t) => t ? `<div style="color:${MUT};font-size:11.5px;margin-top:2px;">${t}</div>` : '';
 
-  const photoHTML = petPhoto
-    ? `<img src="${Safe.url(petPhoto)}" style="width:108px;height:108px;border-radius:50%;object-fit:cover;border:3px solid ${P};display:block;" alt="${Safe.attr(pet.name)}">`
-    : `<div style="width:108px;height:108px;border-radius:50%;background:${SOFT};border:3px solid ${P};display:flex;align-items:center;justify-content:center;color:${P};">${PDF_ICONS.paw}</div>`;
-
-  const peso = pet.currentWeight ? esc(pet.currentWeight) + ' ' + esc(pet.weightUnit || 'kg') : '—';
-  const altura = pet.currentHeight ? esc(pet.currentHeight) + ' ' + esc(pet.heightUnit || 'cm') : '';
-  const dato = (label, value) => `<div style="flex:1;min-width:0;"><div style="font-size:11px;font-weight:700;color:${MUTED};text-transform:uppercase;letter-spacing:0.6px;">${label}</div><div style="font-size:15px;font-weight:700;color:${INK};margin-top:4px;">${value}</div></div>`;
-
-  // ── Secciones con datos (las vacías no se imprimen) ──
   let cuerpo = '';
-  if (aplicaciones.length) cuerpo += seccion('Vacunas', `${aplicaciones.length} aplicaci${aplicaciones.length === 1 ? 'ón' : 'ones'}`,
-    th('Fecha', '110px') + th('Vacuna') + th('Marca', '110px') + th('Próxima', '110px'),
-    aplicaciones.map(([fecha, items], i) => {
-      const nombres = items.map(i => esc(i.name)).filter(Boolean);
-      const nombre = items.length > 1 ? `<b>Polivalente</b><div style="color:${MUTED};font-size:12px;margin-top:2px;">${nombres.join(', ')}</div>` : `<b>${nombres[0] || 'Vacuna'}</b>`;
-      const marca = (items.find(i => i.brand) || {}).brand;
-      const prox = (items.find(i => i.nextDate) || {}).nextDate;
-      return fila(td(fd(fecha)) + td(nombre) + td(marca ? esc(marca) : '—') + td(fd(prox)), i);
-    }).join(''));
-  if (dew.length) cuerpo += seccion('Desparasitaciones', '',
-    th('Fecha', '110px') + th('Producto') + th('Tipo', '110px') + th('Próxima', '110px'),
-    dew.map((w, i) => fila(td(fd(w.date)) + td('<b>' + esc(w.product || '—') + '</b>' + (w.dose ? `<div style="color:${MUTED};font-size:12px;">${esc(w.dose)}</div>` : '')) + td(esc(w.type || '—')) + td(fd(w.nextDate)), i)).join(''));
-  if (meds.length) cuerpo += seccion('Medicamentos', activos.length ? `${activos.length} activo${activos.length === 1 ? '' : 's'}` : '',
-    th('Medicamento') + th('Dosis y frecuencia') + th('Periodo', '170px') + th('Estado', '90px'),
-    meds.map((m, i) => fila(td('<b>' + esc(m.name || '—') + '</b>') + td([m.dose, m.frequency].filter(Boolean).map(esc).join(' · ') || '—') +
-      td(fd(m.startDate) + (okDate(m.endDate) ? ' – ' + fd(m.endDate) : '')) + td(`<b style="color:${m._active ? OK : MUTED};">${m._active ? 'Activo' : 'Finalizado'}</b>`), i)).join(''));
-  if (vets.length) cuerpo += seccion('Visitas veterinarias', '',
-    th('Fecha', '110px') + th('Motivo y diagnóstico') + th('Veterinario', '130px') + th('Costo', '90px'),
-    vets.map((v, i) => fila(td(fd(v.date)) + td('<b>' + esc(v.reason || '—') + '</b>' + (v.diagnosis ? `<div style="color:${MUTED};font-size:12px;margin-top:2px;">${esc(v.diagnosis)}</div>` : '') + (v.treatment ? `<div style="color:${MUTED};font-size:12px;">Tratamiento: ${esc(v.treatment)}</div>` : '')) +
-      td(v.vet ? 'Dr. ' + esc(v.vet) : '—') + td(v.cost ? '$' + esc(v.cost) : '—'), i)).join(''));
-  if ((heights || []).length) cuerpo += seccion('Altura (a la cruz)', '',
-    th('Fecha', '110px') + th('Altura'),
-    heights.slice(-6).reverse().map((h, i) => fila(td(fd(h.date)) + td('<b>' + esc(h.height) + ' ' + esc(h.unit) + '</b>'), i)).join(''));
-  if (notes.length) cuerpo += seccion('Notas de comportamiento', 'últimas ' + notes.length,
-    th('Fecha', '110px') + th('Ánimo', '110px') + th('Observación'),
-    notes.map((n, i) => fila(td(fd(n.date)) + td('<b>' + esc(n.mood || 'Nota') + '</b>') + td(esc(n.text || '—')), i)).join(''));
-  const gastos = Object.entries(expByCat || {}).sort(([,a],[,b]) => b - a);
-  if (gastos.length) cuerpo += seccion('Gastos ' + thisYear, 'Total: ' + fmtMoney(expTotal),
-    th('Categoría') + th('Monto', '160px'),
-    gastos.map(([c, a], i) => fila(td(esc(c)) + td(fmtMoney(a)), i)).join(''));
-  if (!cuerpo) cuerpo = `<div data-blk style="margin-top:26px;padding:18px;border:1px dashed ${LINE};border-radius:12px;font-size:14px;color:${MUTED};">Aún no hay registros de salud.</div>`;
+  // Peso
+  cuerpo += sec('scale', 'Evolución del peso', weights.length ? weights.length + ' registro' + (weights.length === 1 ? '' : 's') : '');
+  cuerpo += buildWeightChartHTML(weights, C);
 
-  const fStr = `${now.getDate()} ${now.toLocaleDateString('es-ES',{month:'short'}).replace('.', '')} ${now.getFullYear()} · ${now.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}`;
+  // Vacunas
+  if (aplicaciones.length) {
+    const enfermedades = new Set(vac.map(v => String(v.name || '').trim()).filter(Boolean));
+    cuerpo += sec('syringe', 'Vacunas', `${aplicaciones.length} aplicaci${aplicaciones.length === 1 ? 'ón' : 'ones'} · ${enfermedades.size} enfermedad${enfermedades.size === 1 ? '' : 'es'}`);
+    cuerpo += table([['Fecha', '108px'], ['Vacuna', ''], ['Protege contra', ''], ['Próxima', '112px'], ['Estado', '104px']],
+      aplicaciones.map(([fecha, items]) => {
+        const nombres = items.map(i => esc(i.name)).filter(Boolean);
+        const marca = (items.find(i => i.brand) || {}).brand;
+        const lote = (items.find(i => i.lot) || {}).lot;
+        const prox = (items.find(i => i.nextDate) || {}).nextDate;
+        const later = aplicaciones.some(([f2, it2]) => f2 > fecha && it2.some(x => items.some(y => String(y.name) === String(x.name))));
+        const titulo = items.length > 1 ? 'Polivalente' : (nombres[0] || 'Vacuna');
+        return [fd(fecha), `<b>${titulo}</b>${sub2([marca ? esc(marca) : '', lote ? 'Lote ' + esc(lote) : ''].filter(Boolean).join(' · '))}`, nombres.join(', ') || '—', fd(prox), estadoFila(prox, later)];
+      }));
+  }
+  // Desparasitación
+  if (dew.length) {
+    cuerpo += sec('bug', 'Desparasitación', [...new Set(dew.map(w => w.type).filter(Boolean))].join(' y '));
+    cuerpo += table([['Fecha', '108px'], ['Producto', ''], ['Tipo', '84px'], ['Próxima', '112px'], ['Estado', '104px']],
+      dew.map((w, i) => {
+        const later = dew.some((x, j) => j !== i && (x.type || '') === (w.type || '') && String(x.date || '') > String(w.date || ''));
+        return [fd(w.date), `<b>${esc(w.product || '—')}</b>${sub2(w.dose ? esc(w.dose) : '')}`, esc(w.type || '—'), fd(w.nextDate), estadoFila(w.nextDate, later)];
+      }));
+  }
+  // Medicación
+  if (meds.length) {
+    cuerpo += sec('pill', 'Medicación', activos.length ? `${activos.length} activa${activos.length === 1 ? '' : 's'}` : 'Ninguna activa');
+    cuerpo += activos.map(m => {
+      const dd = okDate(m.endDate) ? dias(m.endDate) : null;
+      return `<div data-blk style="display:flex;gap:12px;align-items:center;background:${CARD};border-left:4px solid #FBBF24;border-radius:14px;padding:12px 14px;margin-bottom:8px;">
+        <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:800;color:${INK};">${esc(m.name || 'Medicamento')}</div>
+        <div style="font-size:12px;color:${MUT};margin-top:3px;">${[m.dose, m.frequency].filter(Boolean).map(esc).join(' · ')}${okDate(m.startDate) ? ' · desde ' + fd(m.startDate) : ''}${okDate(m.endDate) ? ' hasta ' + fd(m.endDate) : ''}</div></div>
+        ${dd != null ? pill(dd === 0 ? 'Termina hoy' : 'Termina en ' + dd + ' día' + (dd === 1 ? '' : 's'), 'warn') : pill('Activa', 'warn')}</div>`;
+    }).join('');
+    const prev = meds.filter(m => !m._active).slice(0, 5);
+    if (prev.length) cuerpo += `<div data-blk style="font-size:12px;font-weight:800;color:${MUT};text-transform:uppercase;letter-spacing:0.6px;margin:12px 0 8px;">Anteriores</div>` +
+      table([['Medicamento', ''], ['Dosis', ''], ['Periodo', '190px']], prev.map(m => [`<b>${esc(m.name || '—')}</b>`, [m.dose, m.frequency].filter(Boolean).map(esc).join(' · ') || '—', fd(m.startDate) + (okDate(m.endDate) ? ' – ' + fd(m.endDate) : '')]));
+  }
+  // Consultas
+  if (vets.length) {
+    cuerpo += sec('hospital', 'Consultas veterinarias', vets.length + ' consulta' + (vets.length === 1 ? '' : 's'));
+    cuerpo += vets.map(v => {
+      const fila = (k, val) => val ? `<span style="color:${MUT};">${k}</span><span style="color:${INK};">${val}</span>` : '';
+      const nAtt = Array.isArray(v.attachments) ? v.attachments.length : 0;
+      return `<div data-blk style="display:flex;gap:14px;background:${CARD};border-radius:14px;padding:12px 14px;margin-bottom:8px;">
+        <div style="width:92px;flex-shrink:0;font-size:12.5px;font-weight:800;color:${PL};">${fd(v.date)}</div>
+        <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:800;color:${INK};">${esc(v.reason || 'Consulta')}</div>
+          <div style="display:grid;grid-template-columns:96px 1fr;gap:3px 10px;margin-top:6px;font-size:12.5px;line-height:1.4;">
+            ${fila('Veterinario', v.vet ? 'Dr(a). ' + esc(v.vet) : '')}${fila('Diagnóstico', v.diagnosis ? esc(v.diagnosis) : '')}${fila('Tratamiento', v.treatment ? esc(v.treatment) : '')}${fila('Costo', v.cost ? '$' + esc(v.cost) : '')}
+          </div>${nAtt ? `<div style="margin-top:8px;">${pill(nAtt + ' adjunto' + (nAtt === 1 ? '' : 's') + ' en la app', 'mut')}</div>` : ''}</div></div>`;
+    }).join('');
+  }
+  // Medidas (peso y altura por fecha)
+  const medidas = {};
+  weights.forEach(w => { if (okDate(w.date)) (medidas[w.date] = medidas[w.date] || {}).w = w.weight + ' ' + w.unit; });
+  (heights || []).forEach(h => { if (okDate(h.date)) (medidas[h.date] = medidas[h.date] || {}).h = h.height + ' ' + h.unit; });
+  const mFechas = Object.keys(medidas).sort().reverse().slice(0, 8);
+  if (mFechas.length) {
+    cuerpo += sec('ruler', 'Medidas', 'Peso y altura a la cruz');
+    cuerpo += table([['Fecha', '34%'], ['Peso', '33%'], ['Altura', '33%']], mFechas.map(f => [fd(f), medidas[f].w ? '<b>' + esc(medidas[f].w) + '</b>' : '—', medidas[f].h ? esc(medidas[f].h) : '—']));
+  }
+  if (notes.length) {
+    cuerpo += sec('note', 'Notas de comportamiento', 'últimas ' + notes.length);
+    cuerpo += table([['Fecha', '108px'], ['Ánimo', '110px'], ['Observación', '']], notes.map(n => [fd(n.date), '<b>' + esc(n.mood || 'Nota') + '</b>', esc(n.text || '—')]));
+  }
+  const gastos = Object.entries(expByCat || {}).sort(([,a],[,b]) => b - a);
+  if (gastos.length) {
+    cuerpo += sec('wallet', 'Gastos ' + thisYear, 'Total: ' + fmtMoney(expTotal));
+    cuerpo += table([['Categoría', ''], ['Monto', '170px']], gastos.map(([c, a]) => [esc(c), fmtMoney(a)]));
+  }
+  // Firma
+  cuerpo += `<div data-blk style="display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:40px;">
+      <div><div style="height:46px;border-bottom:1px solid ${MUT};"></div><div style="font-size:11.5px;color:${MUT};margin-top:6px;">Firma y sello del veterinario</div></div>
+      <div><div style="height:46px;border-bottom:1px solid ${MUT};"></div><div style="font-size:11.5px;color:${MUT};margin-top:6px;">Fecha de revisión</div></div>
+    </div>`;
+
+  const fStr = `${now.getDate()} ${now.toLocaleDateString('es-ES',{month:'short'}).replace('.', '')} ${now.getFullYear()}`;
   const sub = [pet.breed, pet.sex, pet.birthDate ? calcAge(pet.birthDate) : ''].filter(Boolean).map(esc).join(' · ');
+  const photo = petPhoto
+    ? `<img src="${Safe.url(petPhoto)}" style="width:104px;height:104px;border-radius:50%;object-fit:cover;display:block;box-shadow:0 0 0 4px ${CARD},0 0 0 7px ${P};" alt="">`
+    : `<div style="width:104px;height:104px;border-radius:50%;background:${CARD2};display:flex;align-items:center;justify-content:center;color:${PL};box-shadow:0 0 0 4px ${CARD},0 0 0 7px ${P};">${PDF_ICONS.paw.replace(/currentColor/g, PL)}</div>`;
+  const cut = (t, n) => { t = String(t || ''); return t.length > n ? t.slice(0, n - 1) + '…' : t; };   // html2canvas recorta mal con overflow:hidden
+  const kpi = (k, v, s) => `<div style="flex:1;min-width:0;background:${CARD};border-radius:14px;padding:12px 14px 13px;"><div style="font-size:10.5px;line-height:14px;color:${MUT};font-weight:800;letter-spacing:0.5px;text-transform:uppercase;">${k}</div><div style="font-size:19px;line-height:26px;font-weight:800;color:${INK};margin-top:3px;white-space:nowrap;">${v}</div><div style="font-size:11.5px;line-height:16px;color:${MUT};white-space:nowrap;">${s ? cut(s, 22) : '&nbsp;'}</div></div>`;
+  const lastW = weights.length ? weights[weights.length - 1] : null;
+  const lastH = (heights || []).length ? heights[heights.length - 1] : null;
+  const glow = C.dark
+    ? `background:radial-gradient(ellipse at 85% -10%, rgba(${PRGB},0.55), transparent 60%), linear-gradient(180deg,#16152E,${BG});`
+    : `background:radial-gradient(ellipse at 85% -10%, rgba(${PRGB},0.22), transparent 60%), linear-gradient(180deg,rgba(${PRGB},0.06),${BG});`;
 
   return `
-  <div style="width:800px;background:#FFFFFF;padding:40px 44px 34px;font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:${INK};box-sizing:border-box;">
-
-    <!-- Encabezado -->
-    <div data-blk style="display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid ${LINE};">
-      <div style="display:flex;align-items:center;gap:10px;">
-        <div style="width:34px;height:34px;border-radius:10px;background:${P};display:flex;align-items:center;justify-content:center;color:#fff;transform:scale(0.8);">${PDF_ICONS.paw}</div>
-        <div>
-          <div style="font-size:16px;font-weight:800;color:${INK};line-height:1.1;">PupCare</div>
-          <div style="font-size:12px;color:${MUTED};">Historial de salud</div>
+  <div style="width:800px;background:${BG};font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:${INK};box-sizing:border-box;padding-bottom:30px;">
+    <div style="height:196px;${glow}padding:30px 44px;box-sizing:border-box;">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="width:36px;height:36px;border-radius:11px;background:${P};display:flex;align-items:center;justify-content:center;color:#fff;"><span style="transform:scale(0.78);display:flex;">${PDF_ICONS.paw.replace(/currentColor/g, '#FFFFFF')}</span></div>
+          <div style="font-size:18px;font-weight:800;color:${INK};">PupCare</div>
         </div>
-      </div>
-      <div style="text-align:right;font-size:12px;color:${MUTED};">Generado el<br><b style="font-size:13px;color:${INK};">${fStr}</b></div>
-    </div>
-
-    <!-- Identidad -->
-    <div data-blk style="display:flex;align-items:center;gap:22px;margin-top:24px;">
-      <div style="flex-shrink:0;">${photoHTML}</div>
-      <div style="flex:1;min-width:0;">
-        <div style="font-size:38px;font-weight:800;line-height:1.05;color:${INK};">${esc(pet.name)}</div>
-        ${sub ? `<div style="font-size:15px;color:${MUTED};margin-top:6px;">${sub}</div>` : ''}
+        <div style="text-align:right;font-size:12px;color:${MUT};line-height:1.5;letter-spacing:0.4px;">HISTORIAL MÉDICO<br><b style="color:${INK};font-size:13px;letter-spacing:0;">Generado el ${fStr}</b></div>
       </div>
     </div>
-    <div data-blk style="display:flex;gap:18px;margin-top:20px;padding:14px 0;border-top:1px solid ${LINE};border-bottom:1px solid ${LINE};">
-      ${dato('Nacimiento', pet.birthDate ? formatDate(pet.birthDate) : '—')}
-      ${dato('Peso actual', peso)}
-      ${altura ? dato('Altura', altura) : ''}
-      ${dato('Medicación activa', activos.length ? activos.map(m => esc(m.name)).join(', ') : 'Ninguna')}
-    </div>
-
-    <!-- Estado -->
-    <div data-blk style="display:flex;gap:12px;margin-top:18px;">
-      ${estadoCelda('Vacunas', stVac)}
-      ${estadoCelda('Desparasitación', stDew)}
-    </div>
-
-    <!-- Peso -->
-    ${buildWeightChartHTML(weights)}
-
-    ${cuerpo}
-
-    <!-- Pie -->
-    <div data-blk style="display:flex;align-items:center;justify-content:space-between;margin-top:30px;padding-top:14px;border-top:1px solid ${LINE};font-size:11px;color:${MUTED};">
-      <div>Datos registrados por el propietario en PupCare. No sustituye la valoración veterinaria.</div>
-      <div>${esc(pet.name)} · ${now.toLocaleDateString('es-ES')}</div>
+    <div style="padding:0 44px;">
+      <div data-blk style="margin-top:-84px;background:${CARD};border-radius:22px;padding:22px;display:flex;gap:22px;align-items:center;box-shadow:0 0 0 1px ${LINE}${C.dark ? '' : ',0 8px 26px rgba(20,20,31,0.08)'};">
+        <div style="flex-shrink:0;">${photo}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:34px;font-weight:900;line-height:1.05;color:${INK};">${esc(pet.name)}</div>
+          ${sub ? `<div style="font-size:14px;color:${MUT};margin-top:5px;">${sub}</div>` : ''}
+          <div style="margin-top:10px;line-height:30px;">
+            ${pill('Vacunas: ' + stVac.txt.toLowerCase(), stVac.tone)}
+            ${pill('Desparasitación: ' + stDew.txt.toLowerCase(), stDew.tone)}
+            ${activos.length ? pill(activos.length + ' medicación activa' + (activos.length === 1 ? '' : 's'), 'warn') : ''}
+          </div>
+        </div>
+        ${pet.ownerName ? `<div style="text-align:right;font-size:11.5px;color:${MUT};line-height:1.6;flex-shrink:0;">Propietario<br><b style="color:${INK};font-size:13px;">${esc(pet.ownerName)}</b></div>` : ''}
+      </div>
+      <div data-blk style="display:flex;gap:10px;margin-top:16px;">
+        ${kpi('Nacimiento', pet.birthDate ? fd(pet.birthDate) : '—', pet.birthDate ? calcAge(pet.birthDate) : '')}
+        ${kpi('Peso', pet.currentWeight ? esc(pet.currentWeight) + ' ' + esc(pet.weightUnit || 'kg') : '—', lastW && okDate(lastW.date) ? fd(lastW.date) : '')}
+        ${kpi('Altura', pet.currentHeight ? esc(pet.currentHeight) + ' ' + esc(pet.heightUnit || 'cm') : '—', lastH && okDate(lastH.date) ? fd(lastH.date) : '')}
+        ${kpi('Última consulta', lastVet ? fd(lastVet.date) : '—', lastVet ? esc(lastVet.reason || '') : 'Sin consultas')}
+      </div>
+      ${cuerpo}
     </div>
   </div>`;
 }
 
-function buildWeightChartHTML(weights) {
-  const P = THEME.primary, INK = '#14141F', MUTED = '#5E5D70', LINE = '#E6E4EE';
-  const head = (extra) => `<div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px;">
-      <div style="font-size:18px;font-weight:800;color:${INK};">Evolución del peso</div>${extra || ''}</div>`;
-
+function buildWeightChartHTML(weights, C) {
+  C = C || _pdfPalette('light');
+  const { CARD, INK, MUT, LINE, PL, P } = C;
   if (weights.length < 2) {
-    return `<div data-blk style="margin-top:26px;">${head()}
-      <div style="font-size:13px;color:${MUTED};">Se necesitan al menos 2 registros de peso para ver la gráfica.</div>
-    </div>`;
+    return `<div data-blk style="background:${CARD};border-radius:14px;padding:16px;font-size:13px;color:${MUT};">Se necesitan al menos 2 registros de peso para ver la gráfica.</div>`;
   }
-
-  const W=712, H=220, pL=40, pR=20, pT=28, pB=34;
+  const W=712, H=200, pL=36, pR=16, pT=26, pB=30;
   const cW=W-pL-pR, cH=H-pT-pB;
   const wVals=weights.map(w=>w.weight);
   const maxW=Math.max(...wVals);
   const scaleMax=Math.ceil(maxW/10)*10||10;
   const n=weights.length;
-
-  const pts=weights.map((w,i)=>({
-    x: pL+(n===1?cW/2:(i/(n-1))*cW),
-    y: pT+cH-((w.weight)/scaleMax)*cH,
-    w: w.weight, d: w.date, u: w.unit,
-  }));
-
+  const pts=weights.map((w,i)=>({ x: pL+(n===1?cW/2:(i/(n-1))*cW), y: pT+cH-((w.weight)/scaleMax)*cH, w: w.weight, d: w.date, u: w.unit }));
   const linePath=pts.map((p,i)=>`${i===0?'M':'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
   const areaPath=`${linePath} L${pts[n-1].x.toFixed(1)},${(pT+cH).toFixed(1)} L${pts[0].x.toFixed(1)},${(pT+cH).toFixed(1)} Z`;
-
   let gridY='';
-  const ySteps=4;
-  for(let i=0;i<=ySteps;i++){
-    const val=(scaleMax/ySteps)*i;
-    const ly=pT+cH-(i/ySteps)*cH;
+  for(let i=0;i<=4;i++){
+    const val=(scaleMax/4)*i, ly=pT+cH-(i/4)*cH;
     gridY+=`<line x1="${pL}" y1="${ly}" x2="${W-pR}" y2="${ly}" stroke="${LINE}" stroke-width="1"/>`;
-    gridY+=`<text x="${pL-8}" y="${ly+4}" text-anchor="end" font-size="11" fill="${MUTED}">${Math.round(val)}</text>`;
+    gridY+=`<text x="${pL-8}" y="${ly+4}" text-anchor="end" font-size="11" fill="${MUT}">${Math.round(val)}</text>`;
   }
-
   const num = (v) => (typeof v === 'number' && isFinite(v)) ? String(Math.round(v * 10) / 10) : sanitize(String(v));
   const iMax = wVals.indexOf(maxW);
   const conEtiqueta = new Set(n <= 6 ? pts.map((_, i) => i) : [0, n - 1, iMax]);
@@ -393,30 +437,18 @@ function buildWeightChartHTML(weights) {
   const dx = (i) => i === 0 ? 4 : (i === n - 1 ? 6 : 0);
   let dots='', labels='', xLabels='';
   pts.forEach((p,i)=>{
-    dots+=`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${P}" stroke="#FFFFFF" stroke-width="2"/>`;
-    if (conEtiqueta.has(i)) labels+=`<text x="${(p.x+dx(i)).toFixed(1)}" y="${(p.y-11).toFixed(1)}" text-anchor="${ancla(i)}" font-size="12" font-weight="700" fill="${INK}">${num(p.w)} ${sanitize(String(p.u))}</text>`;
-    if(p.d && conFecha.has(i)) xLabels+=`<text x="${(p.x+dx(i)).toFixed(1)}" y="${H-10}" text-anchor="${ancla(i)}" font-size="11" fill="${MUTED}">${formatDate(p.d).replace(/ de /g,' ')}</text>`;
+    const last = i === n - 1;
+    dots+=`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${last ? 5 : 4}" fill="${last ? (C.dark ? '#FFFFFF' : P) : PL}" stroke="${CARD}" stroke-width="2"/>`;
+    if (conEtiqueta.has(i)) labels+=`<text x="${(p.x+dx(i)).toFixed(1)}" y="${(p.y-11).toFixed(1)}" text-anchor="${ancla(i)}" font-size="12" font-weight="${last ? 800 : 600}" fill="${last ? INK : MUT}">${num(p.w)}${last ? ' ' + sanitize(String(p.u)) : ''}</text>`;
+    if(p.d && conFecha.has(i)) xLabels+=`<text x="${(p.x+dx(i)).toFixed(1)}" y="${H-8}" text-anchor="${ancla(i)}" font-size="11" fill="${MUT}">${formatDate(p.d).replace(/ de /g,' ')}</text>`;
   });
-
-  const curW=weights[n-1];
-
-  return `<div data-blk style="margin-top:26px;">
-    ${head(`<div style="font-size:12px;color:${MUTED};">Último registro: <b style="color:${INK};">${num(curW.weight)} ${sanitize(String(curW.unit))}</b> · ${n} registros</div>`)}
+  return `<div data-blk style="background:${CARD};border-radius:14px;padding:12px 14px;">
     <svg width="100%" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="wg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${P}" stop-opacity="0.18"/>
-          <stop offset="100%" stop-color="${P}" stop-opacity="0.01"/>
-        </linearGradient>
-      </defs>
-      ${gridY}
-      <path d="${areaPath}" fill="url(#wg)"/>
-      <path d="${linePath}" fill="none" stroke="${P}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-      ${dots}
-      ${labels}
-      ${xLabels}
-    </svg>
-  </div>`;
+      <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${PL}" stop-opacity="${C.dark ? 0.28 : 0.18}"/><stop offset="100%" stop-color="${PL}" stop-opacity="0.01"/></linearGradient></defs>
+      ${gridY}<path d="${areaPath}" fill="url(#wg)"/>
+      <path d="${linePath}" fill="none" stroke="${PL}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      ${dots}${labels}${xLabels}
+    </svg></div>`;
 }
 
 async function loadImageAsBase64(url) {
