@@ -1336,6 +1336,14 @@ function setupBackGesture() {
         return;
       }
 
+      // 0b) Visor de un adjunto de salud
+      const attV = document.getElementById('attViewer');
+      if (attV && attV.style.display !== 'none' && typeof Health !== 'undefined') {
+        Health.closeAtt();
+        history.pushState({ pupcare: true }, '');
+        return;
+      }
+
       // 1) Visor de fotos abierto → cerrarlo
       const photoViewer = document.getElementById('photoViewer');
       if (photoViewer && photoViewer.style.display !== 'none') {

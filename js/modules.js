@@ -7,9 +7,9 @@ const Health = {
     'Feliz':['moodHappy','success'], 'Normal':['moodCalm','info'], 'Juguetón':['moodPlayful','primary'], 'Ansioso':['moodAnxious','warning'],
     'Cansado':['moodTired','info'], 'Enfermo':['moodSick','warning'], 'Agresivo':['moodAngry','danger'], 'Asustado':['moodScared','warning'],
   },
-  tab: 'vaccines',
+  tab: 'timeline',
 
-  TABS: [['vaccines', 'Vacunas'], ['dewormings', 'Desparasitación'], ['vetVisits', 'Veterinario'], ['medications', 'Medicinas'], ['behaviorNotes', 'Notas']],
+  TABS: [['timeline', 'Línea de tiempo'], ['vaccines', 'Vacunas'], ['dewormings', 'Desparasitación'], ['vetVisits', 'Veterinario'], ['medications', 'Medicinas'], ['behaviorNotes', 'Notas']],
   _rows: [],   // filas del historial que se ve ahora (el detalle se abre por posición)
 
   async render() {
@@ -45,6 +45,8 @@ const Health = {
   async loadTab(tab) {
     const c = document.getElementById('healthContent');
     if (!c) return;
+    if (tab !== 'timeline' && this.tab === 'timeline' && document.querySelector('.h2-tabs')) tab = 'timeline';
+    if (tab === 'timeline') return this.loadTimeline();
     c.innerHTML = skeletonList(3);
     try {
       const snap = await subRef(tab).orderBy('createdAt','desc').get();
@@ -191,6 +193,7 @@ const Health = {
           ${r.extra ? `<span class="h2-row-extra">${r.extra}</span>` : ''}
           ${r.badge ? `<span class="h2-row-badge is-${r.badge.tone}">${r.badge.text}</span>` : ''}
           ${r.chips && r.chips.length ? `<span class="h2-chips">${r.chips.map(c => `<span class="h2-chip">${c}</span>`).join('')}</span>` : ''}
+          ${this._attCount(r) ? `<span class="h5-clip">${Icon.get('paperclip', 13)} ${this._attCount(r)} adjunto${this._attCount(r) === 1 ? '' : 's'}</span>` : ''}
         </span>
         ${r.thumb ? `<img class="h2-row-thumb" src="${Safe.url(thumbUrl(r.thumb, 160))}" alt="" loading="lazy">` : ''}
         <span class="h2-row-go">${Icon.get('chevronRight', 18)}</span>
@@ -267,12 +270,208 @@ const Health = {
       acciones = edit(tab, d.id) + del(tab, d.id, 'Eliminar nota');
     }
     const titulo = String(r.title).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
+    this._attRow = r; this._attPending = null;
     openModal(titulo, `
       <div class="h2-detail">
         ${fields ? `<div class="h2-fields">${fields}</div>` : ''}
         ${extra}
+        <div id="hAtt">${this._attHTML()}</div>
         <div class="h2-detail-actions">${acciones}</div>
       </div>`);
+  },
+
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // 📎 ADJUNTOS (v65): fotos de recetas, análisis, radiografías, facturas
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ATT_LABELS: ['Receta', 'Análisis', 'Radiografía', 'Factura', 'Otro'],
+  ATT_MAX: 6,
+  _attsOf(r) {
+    const out = [];
+    (r && r.items || []).forEach(d => (Array.isArray(d.attachments) ? d.attachments : []).forEach((a, k) => {
+      if (a && typeof a.url === 'string' && /^https:\/\//.test(a.url)) out.push({ url: a.url, label: String(a.label || ''), doc: d, k });
+    }));
+    return out;
+  },
+  _attCount(r) { return this._attsOf(r).length; },
+  _attHTML() {
+    const r = this._attRow; if (!r) return '';
+    const list = this._attsOf(r), pend = this._attPending;
+    const full = list.length >= this.ATT_MAX;
+    return `<div class="h5-att">
+      <div class="h2-sec-lab">Adjuntos${list.length ? ' · ' + list.length : ''}</div>
+      <div class="h5-att-grid">
+        ${list.map((a, i) => `<button type="button" class="h5-att-it" onclick="Health.viewAtt(${i})" aria-label="Ver ${Safe.attr(a.label || 'adjunto')}">
+            <img src="${Safe.url(thumbUrl(a.url, 300))}" alt="" loading="lazy"><span>${sanitize(a.label || 'Adjunto ' + (i + 1))}</span></button>`).join('')}
+        ${!full && !pend ? `<button type="button" class="h5-att-add" onclick="document.getElementById('hAttIn').click()">${Icon.get('plus', 22)}<b>Añadir</b><small>foto</small></button>` : ''}
+      </div>
+      <input type="file" id="hAttIn" accept="image/*" style="display:none" onchange="Health.pickAtt(event)">
+      ${pend ? `<div class="h5-att-pend">
+          <img src="${pend.preview}" alt="Foto elegida">
+          <div class="h5-att-pend-r">
+            <span class="h5-att-q">¿Qué es?</span>
+            <div class="c3-chips">${this.ATT_LABELS.map(l => `<button type="button" class="c3-chip${pend.label === l ? ' on' : ''}" onclick="Health._attLabel('${l}')">${l}</button>`).join('')}</div>
+            <div class="h5-att-pend-b"><button type="button" class="h2-btn-soft" onclick="Health.cancelAtt()">Cancelar</button><button type="button" class="btn-primary" onclick="Health.saveAtt()">${Icon.get('check', 16)} Guardar</button></div>
+          </div></div>` : `<p class="h5-att-help">${full ? 'Máximo ' + this.ATT_MAX + ' adjuntos por registro.' : 'Recetas, análisis, radiografías o facturas. Toca una para verla en grande.'}</p>`}
+    </div>`;
+  },
+  _attRefresh() { const h = document.getElementById('hAtt'); if (h) h.innerHTML = this._attHTML(); },
+  pickAtt(e) {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (!/^image\//.test(f.type)) { showToast('Solo fotos (JPG, PNG). Para un PDF, sube una captura.', 'info'); return; }
+    if (this._attPending && this._attPending.preview) { try { URL.revokeObjectURL(this._attPending.preview); } catch (x) { /* nada */ } }
+    this._attPending = { file: f, preview: URL.createObjectURL(f), label: this._attRow && this._attRow.tab === 'vetVisits' ? 'Receta' : '' };
+    this._attRefresh();
+  },
+  _attLabel(l) { if (this._attPending) { this._attPending.label = this._attPending.label === l ? '' : l; this._attRefresh(); } },
+  cancelAtt() { if (this._attPending) { try { URL.revokeObjectURL(this._attPending.preview); } catch (x) { /* nada */ } } this._attPending = null; this._attRefresh(); },
+  async saveAtt() {
+    const r = this._attRow, p = this._attPending;
+    if (!r || !p) return;
+    const d = r.items[0];
+    const col = r.tab;
+    const cur = Array.isArray(d.attachments) ? d.attachments.slice() : [];
+    if (this._attCount(r) >= this.ATT_MAX) { showToast('Máximo ' + this.ATT_MAX + ' adjuntos', 'info'); return; }
+    showLoading(true);
+    try {
+      const url = await uploadToCloudinary(p.file);
+      cur.push({ url, label: p.label || '', addedAt: today() });
+      await subRef(col).doc(d.id).update({ attachments: cur });
+      d.attachments = cur;
+      if (typeof invalidateCache === 'function') invalidateCache(col);
+      try { URL.revokeObjectURL(p.preview); } catch (x) { /* nada */ }
+      this._attPending = null;
+      this._attRefresh();
+      showToast('Adjunto guardado', 'success');
+      this._reloadBehind();
+    } catch (e) { console.error(e); showToast('No se pudo subir la foto', 'error'); }
+    finally { showLoading(false); }
+  },
+  _reloadBehind() { if (document.getElementById('healthContent')) this.loadTab(this.tab); },
+  // Visor del adjunto (pantalla completa, encima del detalle)
+  viewAtt(i) {
+    const a = this._attsOf(this._attRow)[i]; if (!a) return;
+    this._attIdx = i;
+    let v = document.getElementById('attViewer');
+    if (!v) { v = document.createElement('div'); v.id = 'attViewer'; v.className = 'h5-viewer'; document.body.appendChild(v); }
+    v.innerHTML = `<div class="h5-v-top">
+        <button type="button" class="h5-v-btn" onclick="Health.closeAtt()" aria-label="Cerrar">${Icon.get('arrowLeft', 20)}</button>
+        <span>${sanitize(a.label || 'Adjunto')}</span>
+        <button type="button" class="h5-v-btn is-danger" onclick="Health.removeAtt()" aria-label="Quitar adjunto">${Icon.get('trash', 18)}</button>
+      </div>
+      <img src="${Safe.url(optimizedUrl(a.url, 1600))}" alt="${Safe.attr(a.label || 'Adjunto')}">`;
+    v.style.display = 'flex';
+    this._attKey = this._attKey || ((e) => { if (e.key === 'Escape' && document.getElementById('attViewer') && document.getElementById('attViewer').style.display !== 'none') { e.stopPropagation(); Health.closeAtt(); } });
+    document.addEventListener('keydown', this._attKey, true);
+  },
+  closeAtt() {
+    const v = document.getElementById('attViewer'); if (v) { v.style.display = 'none'; v.innerHTML = ''; }
+    if (this._attKey) document.removeEventListener('keydown', this._attKey, true);
+  },
+  removeAtt() {
+    const a = this._attsOf(this._attRow)[this._attIdx]; if (!a) return;
+    showConfirm('¿Quitar adjunto?', 'La foto se quita de este registro.', async () => {
+      showLoading(true);
+      try {
+        const d = a.doc, col = this._attRow.tab;
+        const cur = (Array.isArray(d.attachments) ? d.attachments : []).filter((x, k) => k !== a.k);
+        await subRef(col).doc(d.id).update({ attachments: cur });
+        d.attachments = cur;
+        if (typeof invalidateCache === 'function') invalidateCache(col);
+        this.closeAtt(); this._attRefresh();
+        showToast('Adjunto quitado', 'info');
+        this._reloadBehind();
+      } catch (e) { console.error(e); showToast('Error', 'error'); } finally { showLoading(false); }
+    });
+  },
+
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // 🕑 LÍNEA DE TIEMPO DE SALUD (v65)
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  TL_KIND: {
+    vaccines:      { label: 'Vacunas',          icon: 'syringe',  cls: 'vac' },
+    dewormings:    { label: 'Desparasitación',  icon: 'bug',      cls: 'dew' },
+    vetVisits:     { label: 'Veterinario',      icon: 'hospital', cls: 'vet' },
+    medications:   { label: 'Medicinas',        icon: 'pill',     cls: 'med' },
+    behaviorNotes: { label: 'Notas',            icon: 'note',     cls: 'note' },
+  },
+  _tlFilter: 'all',
+  _tlAll: false,
+  _tlRows: [],
+  async loadTimeline() {
+    const c = document.getElementById('healthContent'); if (!c) return;
+    if (!this._tlRows.length) c.innerHTML = skeletonList(4);
+    try {
+      const cols = Object.keys(this.TL_KIND);
+      const snaps = await Promise.all(cols.map(k => subRef(k).get().catch(() => ({ docs: [] }))));
+      if (this.tab !== 'timeline') return;
+      let rows = [];
+      cols.forEach((k, i) => {
+        const docs = snaps[i].docs.map(d => Object.assign({ id: d.id }, d.data()));
+        const rr = k === 'vaccines' ? this._vaccineRows(docs) : this._docRows(k, docs);
+        rr.forEach(r => {
+          if (k === 'vetVisits') r.title = 'Consulta · ' + r.title;
+          if (k === 'behaviorNotes') r.title = 'Nota · ' + r.title;
+        });
+        rows = rows.concat(rr);
+      });
+      this._tlRows = rows.sort((a, b) => this._byDateDesc(a, b));
+      this.paintTimeline();
+    } catch (e) { console.error(e); c.innerHTML = '<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar</p>'; }
+  },
+  setTlFilter(k) { this._tlFilter = k; this._tlAll = false; this.paintTimeline(); },
+  showAllTl() { this._tlAll = true; this.paintTimeline(); },
+  paintTimeline() {
+    const c = document.getElementById('healthContent'); if (!c) return;
+    const all = this._tlRows;
+    if (!all.length) {
+      this._rows = [];
+      c.innerHTML = Empty.html({ icon: 'timeline', title: 'Su historial de salud empieza aquí', text: 'Vacunas, desparasitaciones, consultas, medicinas y notas aparecerán juntas, mes a mes.', cta: 'Registrar vacuna', action: "Health.switchTab('vaccines')" });
+      return;
+    }
+    const n = (k) => all.filter(r => r.tab === k).length;
+    const fechas = all.map(r => r.date).filter(s => this._okDate(s)).sort();
+    const desde = fechas.length ? new Date(fechas[0] + 'T12:00:00').toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }).replace('.', '') : '';
+    const f = this._tlFilter;
+    const rows = f === 'all' ? all : all.filter(r => r.tab === f);
+    // Meses: primero 6 con registros; "Ver meses anteriores" muestra todo
+    const mk = (r) => this._okDate(r.date) ? r.date.slice(0, 7) : 'sin';
+    const months = [...new Set(rows.map(mk))];
+    const keep = this._tlAll ? months : months.slice(0, 6);
+    const shown = rows.filter(r => keep.includes(mk(r)));
+    this._rows = shown;
+    let html = `<section class="h2-sum h5-sum">
+        <div class="h2-sum-top"><div class="h2-sum-info"><div class="h2-sum-title">Todo su historial</div><div class="h2-sum-sub">${all.length === 1 ? '1 registro' : all.length + ' registros'}${desde ? ' · desde ' + desde : ''}</div></div></div>
+        <div class="h5-counts">${[['vaccines', 'Vacunas'], ['dewormings', 'Desparas.'], ['vetVisits', 'Consultas'], ['medications', 'Medicinas']].map(([k, l]) => `<button type="button" class="h5-count" onclick="Health.setTlFilter('${k}')"><b>${n(k)}</b><span>${l}</span></button>`).join('')}</div>
+      </section>
+      <div class="a3-bar h5-filter" role="group" aria-label="Tipo de registro">${[['all', 'Todo']].concat(Object.keys(this.TL_KIND).map(k => [k, this.TL_KIND[k].label])).map(([k, l]) => `<button type="button" class="a3-chip${f === k ? ' on' : ''}" aria-pressed="${f === k}" onclick="Health.setTlFilter('${k}')">${l}</button>`).join('')}</div>`;
+    if (!shown.length) html += `<p class="h5-none">No hay registros de este tipo.</p>`;
+    let last = null;
+    html += '<div class="h5-tl">';
+    shown.forEach((r, i) => {
+      const m = mk(r);
+      if (m !== last) {
+        last = m;
+        const t = m === 'sin' ? 'SIN FECHA' : new Date(m + '-01T12:00:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }).replace(' de ', ' ').toUpperCase();
+        html += `<div class="h5-month">${t}</div>`;
+      }
+      const k = this.TL_KIND[r.tab] || this.TL_KIND.behaviorNotes;
+      const day = this._okDate(r.date) ? new Date(r.date + 'T12:00:00').getDate() + ' ' + this.MESES[new Date(r.date + 'T12:00:00').getMonth()].toLowerCase() : '';
+      const nAtt = this._attCount(r);
+      const nextIsMonth = i + 1 < shown.length && mk(shown[i + 1]) === m;
+      html += `<button type="button" class="h5-ev${nextIsMonth ? '' : ' is-last'}" onclick="Health.openDetail(${i})">
+          <span class="h5-rail"><span class="h5-ic h5-${k.cls}">${Icon.get(k.icon, 19)}</span></span>
+          <span class="h5-body">
+            <span class="h5-top"><b>${r.title}</b><small>${day}</small></span>
+            ${(() => { const t = [String(r.sub || '').replace(/^(\d{4}|Sin fecha)( · )?/, ''), r.extra].filter(Boolean).join(' · '); return t ? `<span class="h5-sub">${t}</span>` : ''; })()}
+            ${r.badge ? `<span class="h2-row-badge is-${r.badge.tone}">${r.badge.text}</span>` : ''}
+            ${nAtt ? `<span class="h5-clip">${Icon.get('paperclip', 13)} ${nAtt} adjunto${nAtt === 1 ? '' : 's'}</span>` : ''}
+          </span></button>`;
+    });
+    html += '</div>';
+    if (!this._tlAll && months.length > keep.length) html += `<button type="button" class="h2-btn-soft h5-more" onclick="Health.showAllTl()">Ver meses anteriores</button>`;
+    c.innerHTML = html;
   },
 
   vaccineCard(id,d){ return `<div class="card stagger-item"><div class="card-row"><div class="card-icon">${Icon.badge('syringe','primary',22)}</div><div class="card-info"><div class="card-title">${sanitize(d.name)}</div><div class="card-sub">${formatDate(d.date)}${d.brand?' · '+sanitize(d.brand):''}</div></div><button class="btn-edit" onclick="event.stopPropagation();Health.edit('vaccines','${Safe.id(id)}')" aria-label="Editar" title="Editar">${Icon.get('edit',17)}</button><button class="btn-delete" onclick="Health.delete('vaccines','${Safe.id(id)}')" aria-label="Eliminar" title="Eliminar">${Icon.get('trash',17)}</button></div>${d.nextDate?`<span class="badge badge-primary">${Icon.get('calendar',13)} Próxima: ${formatDate(d.nextDate)}</span>`:''}</div>`; },
