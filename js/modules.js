@@ -1222,6 +1222,7 @@ const Album = {
           <button type="button" class="a2-tool" onclick="GrowthAI.showTimeline()">${Icon.get('timeline',16)} Línea de tiempo</button>
           <button type="button" class="a2-tool" onclick="GrowthAI.openStudio()">${Icon.get('sparkles',16)} Growth Studio</button>
         </div>
+        <div id="albumFilters"></div>
         <input type="file" id="albumInput" accept="image/*" style="display:none" onchange="Album.handleUpload(event)">
         <div id="albumGrid">${skeletonAlbum(9)}</div>
       </div>
@@ -1235,69 +1236,260 @@ const Album = {
     try {
       const snap = await subRef('photos').orderBy('createdAt','desc').limit(60).get();
       if (snap.empty) {
-        this.photos = [];
+        this.photos = []; this._shown = [];
+        const fb = document.getElementById('albumFilters'); if (fb) fb.innerHTML = '';
         c.innerHTML = Empty.html({icon:'image',title:'Tu álbum está esperando su primera foto',text:'Sube fotos cada mes y la IA analizará cómo crece.',cta:'Añadir foto',action:"document.getElementById('albumInput').click()"});
+        const cnt = document.getElementById('albumCount'); if (cnt) cnt.textContent = '';
         return;
       }
-
-      // Guardar fotos en memoria para la navegación
-      this.photos = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-
-      // Agrupar por mes
+      const all = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      // Orden de la cuadrícula: meses de más nuevo a más antiguo; dentro del mes, como se subieron
       const groups = {};
-      this.photos.forEach((p, idx) => {
-        const m = (p.date||'').slice(0,7) || localISO().slice(0,7);
-        if (!groups[m]) groups[m] = [];
-        groups[m].push({ ...p, idx });
-      });
-
-      const sortedMonths = Object.entries(groups)
-        .sort(([a],[b]) => b.localeCompare(a));
-
-      // El visor (flechas siguiente/anterior) debe recorrer las fotos en el MISMO orden en
-      // que se ven en la cuadrícula: meses de más nuevo a más antiguo y, dentro de cada
-      // mes, tal como aparecen. Antes seguía el orden de subida y saltaba de un mes a otro.
-      const enOrden = sortedMonths.flatMap(([, arr]) => arr);
-      enOrden.forEach((p, i) => { p.idx = i; });
-      this.photos = enOrden.map(({ idx, ...foto }) => foto);
-
-      // Conjunto de meses que tienen fotos (para saber si hay mes anterior)
-      const monthsWithPhotos = new Set(sortedMonths.map(([m]) => m));
-
-      c.innerHTML = sortedMonths
-        .map(([month, photos]) => {
-          const [y,m] = month.split('-');
-          const label0 = new Date(parseInt(y),parseInt(m)-1,1)
-            .toLocaleDateString('es-ES',{month:'long',year:'numeric'}).replace(' de ', ' ');
-          const label = label0.charAt(0).toUpperCase() + label0.slice(1);
-
-          // Calcular el mes anterior
-          const prevDate = new Date(parseInt(y), parseInt(m)-2, 1);
-          const prevKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth()+1).padStart(2,'0')}`;
-          const hasPreviousMonth = monthsWithPhotos.has(prevKey);
-
-          return `
-            <div class="album-month-header a2-month">
-              <span>${label} <small>${photos.length} foto${photos.length === 1 ? '' : 's'}</small></span>
-            </div>
-            <div class="album-grid${photos.length >= 3 ? ' a2-feature' : ''}">
-              ${photos.map(p => `
-                <div class="album-item stagger-item" onclick="Album.openViewer(${p.idx})">
-                  <img src="${Safe.url(thumbUrl(p.url, 400))}" alt="${Safe.attr(p.caption||'Foto')}" loading="lazy" decoding="async" onload="this.classList.add('img-loaded')">
-                </div>
-              `).join('')}
-            </div>`;
-        }).join('');
-      const cnt = document.getElementById('albumCount');
-      if (cnt) cnt.textContent = this.photos.length + ' foto' + (this.photos.length === 1 ? '' : 's') + (this.photos.length >= 60 ? ' recientes' : '');
+      all.forEach(p => { const m = (p.date||'').slice(0,7) || localISO().slice(0,7); (groups[m] = groups[m] || []).push(p); });
+      this.photos = Object.keys(groups).sort((x, y) => y.localeCompare(x)).flatMap(m => groups[m]);
+      this.paint();
     } catch(e) {
+      console.error(e);
       c.innerHTML = '<p style="text-align:center;color:var(--text2);padding:20px;">Error al cargar</p>';
     }
+  },
+
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // ⭐ FAVORITAS · ETIQUETAS · FILTROS (v64)
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  _f: { fav: false, age: '', year: '', month: '', tags: [] },
+  _shown: [],
+  AGES: [
+    { k: '0-5', label: 'Cachorro · 0–6 meses', short: 'Cachorro', min: 0, max: 5 },
+    { k: '6-11', label: '6–12 meses', short: '6–12 meses', min: 6, max: 11 },
+    { k: '12-23', label: '1–2 años', short: '1–2 años', min: 12, max: 23 },
+    { k: '24+', label: 'Más de 2 años', short: 'Más de 2 años', min: 24, max: 9999 },
+  ],
+  MONTHS: ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],
+
+  _monthKey(p) { return (p.date || '').slice(0, 7) || localISO().slice(0, 7); },
+  _ageMonths(monthKey) {
+    const b = Profile.data && Profile.data.birthDate;
+    if (!b || !/^\d{4}-\d{2}/.test(b)) return null;
+    const bd = new Date(b.slice(0, 10) + 'T00:00:00');
+    const [y, m] = monthKey.split('-').map(Number);
+    const n = (y - bd.getFullYear()) * 12 + (m - 1 - bd.getMonth());
+    return n < 0 ? null : n;
+  },
+  _ageText(n) {
+    if (n == null) return '';
+    if (n < 1) return 'Menos de 1 mes';
+    if (n < 12) return n + (n === 1 ? ' mes' : ' meses');
+    const y = Math.floor(n / 12), r = n % 12;
+    return y + (y === 1 ? ' año' : ' años') + (r ? ' y ' + r + (r === 1 ? ' mes' : ' meses') : '');
+  },
+  _tagsOf(p) { return Array.isArray(p.tags) ? p.tags.filter(t => typeof t === 'string' && t) : []; },
+  _normTag(t) {
+    return String(t || '').toLowerCase().replace(/^#+/, '').trim().replace(/\s+/g, '-').replace(/[^a-z0-9áéíóúüñ_-]/g, '').slice(0, 20);
+  },
+  _match(p, f) {
+    f = f || this._f;
+    if (f.fav && p.fav !== true) return false;
+    const mk = this._monthKey(p);
+    if (f.year && mk.slice(0, 4) !== f.year) return false;
+    if (f.month && mk.slice(5, 7) !== f.month) return false;
+    if (f.age) {
+      const a = this.AGES.find(x => x.k === f.age), n = this._ageMonths(mk);
+      if (!a || n == null || n < a.min || n > a.max) return false;
+    }
+    if (f.tags && f.tags.length) { const t = this._tagsOf(p); if (!f.tags.some(x => t.includes(x))) return false; }
+    return true;
+  },
+  _active(f) { f = f || this._f; return !!(f.fav || f.age || f.year || f.month || (f.tags && f.tags.length)); },
+  _allTags() {
+    const n = {};
+    (this.photos || []).forEach(p => this._tagsOf(p).forEach(t => { n[t] = (n[t] || 0) + 1; }));
+    return Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b)).map(t => ({ t, n: n[t] }));
+  },
+
+  paint() {
+    const c = document.getElementById('albumGrid');
+    if (!c) return;
+    const f = this._f;
+    this._shown = (this.photos || []).filter(p => this._match(p));
+    const favs = (this.photos || []).filter(p => p.fav === true).length;
+    const cnt = document.getElementById('albumCount');
+    if (cnt) cnt.textContent = this.photos.length + ' foto' + (this.photos.length === 1 ? '' : 's') + (this.photos.length >= 60 ? ' recientes' : '') + (favs ? ' · ' + favs + (favs === 1 ? ' favorita' : ' favoritas') : '');
+
+    // Barra de filtros
+    const fb = document.getElementById('albumFilters');
+    if (fb) {
+      const chip = (label, on, action, icon) => `<button type="button" class="a3-chip${on ? ' on' : ''}" aria-pressed="${on}" onclick="${action}">${icon ? Icon.get(icon, 14) : ''}${label}</button>`;
+      const pills = [];
+      if (f.fav) pills.push(['Favoritas', "Album.clearOne('fav')"]);
+      if (f.age) { const a = this.AGES.find(x => x.k === f.age); pills.push([a ? a.short : f.age, "Album.clearOne('age')"]); }
+      if (f.year) pills.push([f.year, "Album.clearOne('year')"]);
+      if (f.month) pills.push([this.MONTHS[parseInt(f.month, 10) - 1] || f.month, "Album.clearOne('month')"]);
+      (f.tags || []).forEach((t, i) => pills.push(['#' + sanitize(t), `Album.clearOne('tag',${i})`]));
+      fb.innerHTML = `<div class="a3-bar" role="group" aria-label="Filtros del álbum">
+          ${chip('Todas', !this._active(), 'Album.clearFilters()')}
+          ${chip('Favoritas', f.fav, 'Album.toggleFavFilter()', 'star')}
+          ${chip('Edad', !!f.age, "Album.openFilter('age')")}
+          ${chip('Año', !!(f.year || f.month), "Album.openFilter('year')")}
+          ${chip('Etiquetas', !!(f.tags && f.tags.length), "Album.openFilter('tags')", 'tag')}
+        </div>
+        ${pills.length ? `<div class="a3-active"><span class="a3-n">${this._shown.length === 1 ? '1 foto' : this._shown.length + ' fotos'} ·</span>${pills.map(([t, act]) => `<span class="a3-pill">${t}<button type="button" onclick="${act}" aria-label="Quitar filtro ${Safe.attr(t)}">${Icon.get('close', 11)}</button></span>`).join('')}<button type="button" class="a3-clear" onclick="Album.clearFilters()">Limpiar</button></div>` : ''}`;
+    }
+
+    if (!this._shown.length) {
+      c.innerHTML = `<div class="a3-none">${Icon.get('image', 28)}<b>Ninguna foto coincide</b><span>Prueba con otros filtros.</span><button class="h2-btn-soft" onclick="Album.clearFilters()">Quitar filtros</button></div>`;
+      return;
+    }
+    const groups = [];
+    this._shown.forEach((p, idx) => {
+      const m = this._monthKey(p);
+      let g = groups[groups.length - 1];
+      if (!g || g.m !== m) { g = { m, items: [] }; groups.push(g); }
+      g.items.push({ p, idx });
+    });
+    c.innerHTML = groups.map(({ m, items }) => {
+      const [y, mo] = m.split('-');
+      const l0 = new Date(parseInt(y, 10), parseInt(mo, 10) - 1, 1).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }).replace(' de ', ' ');
+      const label = l0.charAt(0).toUpperCase() + l0.slice(1);
+      const age = this._ageText(this._ageMonths(m));
+      return `
+        <div class="album-month-header a2-month">
+          <span>${label} <small>${items.length} foto${items.length === 1 ? '' : 's'}</small></span>
+          ${age ? `<span class="a3-age">${age}</span>` : ''}
+        </div>
+        <div class="album-grid${items.length >= 3 ? ' a2-feature' : ''}">
+          ${items.map(({ p, idx }) => `
+            <div class="album-item stagger-item" onclick="Album.openViewer(${idx})">
+              <img src="${Safe.url(thumbUrl(p.url, 400))}" alt="${Safe.attr(p.caption||'Foto')}" loading="lazy" decoding="async" onload="this.classList.add('img-loaded')">
+              ${p.fav === true ? `<span class="a3-star" aria-label="Favorita">${Icon.get('star', 13)}</span>` : ''}
+            </div>`).join('')}
+        </div>`;
+    }).join('');
+  },
+
+  toggleFavFilter() { this._f = Object.assign({}, this._f, { fav: !this._f.fav }); this.paint(); },
+  clearFilters() { this._f = { fav: false, age: '', year: '', month: '', tags: [] }; this.paint(); },
+  clearOne(k, i) {
+    const f = Object.assign({}, this._f, { tags: (this._f.tags || []).slice() });
+    if (k === 'tag') f.tags.splice(i, 1); else if (k === 'fav') f.fav = false; else f[k] = '';
+    this._f = f; this.paint();
+  },
+  filterTag(t) {
+    this.closeViewer();
+    this._f = { fav: false, age: '', year: '', month: '', tags: [t] };
+    this.paint();
+    const fb = document.getElementById('albumFilters'); if (fb && fb.scrollIntoView) fb.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  },
+
+  // Hoja "Filtrar fotos"
+  openFilter(focus) {
+    this._tmp = JSON.parse(JSON.stringify(this._f));
+    openModal('Filtrar fotos', `<div id="a3Sheet"></div>`);
+    this._sheet();
+    if (focus) setTimeout(() => { const el = document.getElementById('a3s-' + focus); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }, 60);
+  },
+  _sheet() {
+    const host = document.getElementById('a3Sheet'); if (!host) return;
+    const t = this._tmp;
+    const chip = (label, on, act) => `<button type="button" class="a3-chip${on ? ' on' : ''}" aria-pressed="${on}" onclick="${act}">${label}</button>`;
+    const years = [...new Set((this.photos || []).map(p => this._monthKey(p).slice(0, 4)))].sort().reverse();
+    const tags = this._allTags();
+    const hasBirth = this._ageMonths(localISO().slice(0, 7)) != null;
+    const n = (this.photos || []).filter(p => this._match(p, t)).length;
+    host.innerHTML = `
+      ${hasBirth ? `<div class="a3-sec" id="a3s-age"><div class="a3-sec-t">Edad</div><div class="a3-chips">${this.AGES.map(a => chip(a.label, t.age === a.k, `Album._set('age','${a.k}')`)).join('')}</div></div>` : ''}
+      <div class="a3-sec" id="a3s-year"><div class="a3-sec-t">Año</div><div class="a3-chips">${years.map(y => chip(y, t.year === y, `Album._set('year','${y}')`)).join('')}</div></div>
+      <div class="a3-sec"><div class="a3-sec-t">Mes</div><div class="a3-chips">${this.MONTHS.map((m, i) => { const k = String(i + 1).padStart(2, '0'); return chip(m, t.month === k, `Album._set('month','${k}')`); }).join('')}</div></div>
+      <div class="a3-sec" id="a3s-tags"><div class="a3-sec-t">Etiquetas</div>${tags.length
+        ? `<div class="a3-chips">${tags.map((x, i) => chip('#' + sanitize(x.t) + ' · ' + x.n, t.tags.includes(x.t), `Album._setTag(${i})`)).join('')}</div>`
+        : '<p class="a3-hint">Aún no hay etiquetas. Añádelas desde el visor de cada foto.</p>'}</div>
+      <label class="gs-switch a3-favsw"><input type="checkbox" ${t.fav ? 'checked' : ''} onchange="Album._set('fav', this.checked)"><span class="gs-switch-ui" aria-hidden="true"></span><span class="gs-switch-txt">Solo favoritas</span></label>
+      <div class="a3-sheet-actions">
+        <button class="h2-btn-soft" onclick="Album._resetTmp()">Limpiar</button>
+        <button class="btn-primary" onclick="Album.applyFilter()" ${n ? '' : 'disabled'}>${n ? (n === 1 ? 'Ver 1 foto' : 'Ver ' + n + ' fotos') : 'Ninguna foto'}</button>
+      </div>`;
+  },
+  _set(k, v) {
+    const t = this._tmp; if (!t) return;
+    if (k === 'fav') t.fav = !!v; else t[k] = t[k] === v ? '' : v;
+    const sc = document.getElementById('modalBody'); const top = sc ? sc.scrollTop : 0;
+    this._sheet(); if (sc) sc.scrollTop = top;
+  },
+  _setTag(i) {
+    const x = this._allTags()[i]; if (!x || !this._tmp) return;
+    const tg = this._tmp.tags, j = tg.indexOf(x.t);
+    if (j >= 0) tg.splice(j, 1); else tg.push(x.t);
+    const sc = document.getElementById('modalBody'); const top = sc ? sc.scrollTop : 0;
+    this._sheet(); if (sc) sc.scrollTop = top;
+  },
+  _resetTmp() { this._tmp = { fav: false, age: '', year: '', month: '', tags: [] }; this._sheet(); },
+  applyFilter() { this._f = this._tmp || this._f; closeModal(); this.paint(); },
+
+  // Favorita y etiquetas desde el visor
+  async toggleFav() {
+    const p = this._shown[this.currentIndex]; if (!p) return;
+    const v = p.fav !== true;
+    try {
+      await subRef('photos').doc(p.id).update({ fav: v });
+      p.fav = v;
+      if (typeof invalidateCache === 'function') invalidateCache('photos');
+      this._dirty = true;
+      this.renderViewer();
+      showToast(v ? 'Añadida a favoritas' : 'Quitada de favoritas', v ? 'success' : 'info');
+    } catch (e) { console.error(e); showToast('No se pudo guardar', 'error'); }
+  },
+  editTags(on) { this._tagEdit = on !== false; this.renderViewer(); if (this._tagEdit) setTimeout(() => { const i = document.getElementById('a3TagIn'); if (i) i.focus(); }, 30); },
+  async _saveTags(p, tags) {
+    await subRef('photos').doc(p.id).update({ tags });
+    p.tags = tags;
+    if (typeof invalidateCache === 'function') invalidateCache('photos');
+    this._dirty = true;
+  },
+  async addTag(raw) {
+    const p = this._shown[this.currentIndex]; if (!p) return;
+    const t = this._normTag(raw != null ? raw : (document.getElementById('a3TagIn') || {}).value);
+    if (!t) { showToast('Escribe una etiqueta (letras o números)', 'info'); return; }
+    const cur = this._tagsOf(p);
+    if (cur.includes(t)) { this.editTags(true); return; }
+    if (cur.length >= 8) { showToast('Máximo 8 etiquetas por foto', 'info'); return; }
+    try { await this._saveTags(p, cur.concat([t])); this.editTags(true); }
+    catch (e) { console.error(e); showToast('No se pudo guardar', 'error'); }
+  },
+  async removeTag(i) {
+    const p = this._shown[this.currentIndex]; if (!p) return;
+    const cur = this._tagsOf(p); cur.splice(i, 1);
+    try { await this._saveTags(p, cur); this.renderViewer(); }
+    catch (e) { console.error(e); showToast('No se pudo guardar', 'error'); }
+  },
+  _viewerInfo(photo) {
+    const mk = this._monthKey(photo);
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(photo.date || '') ? new Date(photo.date + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '')
+      : (() => { const l = new Date(parseInt(mk.slice(0, 4), 10), parseInt(mk.slice(5, 7), 10) - 1, 1).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }).replace(' de ', ' '); return l.charAt(0).toUpperCase() + l.slice(1); })();
+    const age = this._ageText(this._ageMonths(mk));
+    const tags = this._tagsOf(photo);
+    const sug = this._allTags().map(x => x.t).filter(t => !tags.includes(t)).slice(0, 6);
+    return `<div class="a3-vinfo">
+      ${photo.caption ? `<div class="a3-vcap">${sanitize(photo.caption)}</div>` : ''}
+      <div class="a3-vdate">${sanitize(d)}${age ? ' · ' + age : ''}</div>
+      <div class="a3-vtags">
+        ${tags.map((t, i) => this._tagEdit
+          ? `<span class="a3-vtag is-edit">#${sanitize(t)}<button type="button" onclick="Album.removeTag(${i})" aria-label="Quitar etiqueta ${Safe.attr(t)}">${Icon.get('close', 11)}</button></span>`
+          : `<button type="button" class="a3-vtag" onclick="Album.filterTag(Album._shown[Album.currentIndex].tags[${i}])">#${sanitize(t)}</button>`).join('')}
+        ${this._tagEdit ? '' : `<button type="button" class="a3-vadd" onclick="Album.editTags(true)">${Icon.get('plus', 14)} Etiqueta</button>`}
+      </div>
+      ${this._tagEdit ? `<div class="a3-tagedit">
+        <div class="a3-tagrow"><input id="a3TagIn" type="text" maxlength="24" placeholder="Ej: paseo" autocomplete="off" enterkeyhint="done" onkeydown="if(event.key==='Enter'){event.preventDefault();Album.addTag();}"><button type="button" class="a3-tagok" onclick="Album.addTag()">Añadir</button></div>
+        ${sug.length ? `<div class="a3-sug">${sug.map(t => `<button type="button" onclick="Album.addTag('${Safe.attr(t)}')">#${sanitize(t)}</button>`).join('')}</div>` : ''}
+        <button type="button" class="a3-tagdone" onclick="Album.editTags(false)">Listo</button>
+      </div>` : ''}
+    </div>`;
   },
 
   // ── Abrir visor ──
   openViewer(index) {
     this.currentIndex = index;
+    this._tagEdit = false;
+    this._dirty = false;
     let viewer = document.getElementById('photoViewer');
     if (!viewer) {
       viewer = document.createElement('div');
@@ -1311,6 +1503,7 @@ const Album = {
   },
 
   _keyHandler(e) {
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { if (e.key === 'Escape') Album.editTags(false); return; }
     if (e.key==='ArrowLeft')  Album.prevPhoto();
     if (e.key==='ArrowRight') Album.nextPhoto();
     if (e.key==='Escape')     Album.closeViewer();
@@ -1319,15 +1512,15 @@ const Album = {
   renderViewer() {
     const viewer = document.getElementById('photoViewer');
     if (!viewer) return;
-    const photo = this.photos[this.currentIndex];
+    const photo = this._shown[this.currentIndex];
     if (!photo) return;
-    const total = this.photos.length;
+    const total = this._shown.length;
     const idx   = this.currentIndex;
 
     // Dots de navegación (máx 7 para no saturar)
     const showDots = total <= 10;
     const dotsHtml = showDots
-      ? this.photos.map((_,i) => `<div style="width:${i===idx?'18px':'6px'};height:6px;border-radius:3px;background:${i===idx?'var(--primary)':'rgba(255,255,255,0.3)'};transition:all 0.3s;"></div>`).join('')
+      ? this._shown.map((_,i) => `<div style="width:${i===idx?'18px':'6px'};height:6px;border-radius:3px;background:${i===idx?'var(--primary)':'rgba(255,255,255,0.3)'};transition:all 0.3s;"></div>`).join('')
       : `<span style="color:rgba(255,255,255,0.6);font-size:0.82rem;">${idx+1} de ${total}</span>`;
 
     viewer.innerHTML = `
@@ -1336,6 +1529,7 @@ const Album = {
         <button onclick="Album.closeViewer()" aria-label="Volver" style="width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,0.12);color:#fff;font-size:1.4rem;display:flex;align-items:center;justify-content:center;">${Icon.get('arrowLeft',20)}</button>
         <span style="color:rgba(255,255,255,0.8);font-size:0.82rem;font-weight:600;">${idx+1} / ${total}</span>
         <div style="display:flex;gap:8px;">
+          <button onclick="Album.toggleFav()" class="a3-vfav${photo.fav === true ? ' on' : ''}" aria-pressed="${photo.fav === true}" aria-label="${photo.fav === true ? 'Quitar de favoritas' : 'Añadir a favoritas'}" title="Favorita">${Icon.get('star',18)}</button>
           <button onclick="Album.sharePhoto()" style="width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,0.12);color:#fff;font-size:1rem;display:flex;align-items:center;justify-content:center;" title="Compartir foto">${Icon.get('share',17)}</button>
           <button onclick="Album.deletePhoto('${Safe.id(photo.id)}',${idx})" style="width:38px;height:38px;border-radius:50%;background:rgba(var(--danger-rgb),0.2);color:var(--danger);font-size:1rem;display:flex;align-items:center;justify-content:center;" title="Eliminar foto">${Icon.get('trash',17)}</button>
         </div>
@@ -1347,8 +1541,8 @@ const Album = {
           style="max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;transition:transform 0.25s ease;touch-action:none;">
       </div>
 
-      <!-- Caption -->
-      ${photo.caption ? `<p style="color:rgba(255,255,255,0.7);font-size:0.85rem;text-align:center;padding:4px 24px;margin-bottom:4px;">${sanitize(photo.caption)}</p>` : ''}
+      <!-- Información, favorita y etiquetas -->
+      ${this._viewerInfo(photo)}
 
       <!-- Navegación inferior -->
       <div style="display:flex;align-items:center;justify-content:center;gap:20px;padding:12px 24px 40px;width:100%;">
@@ -1423,16 +1617,18 @@ const Album = {
   },
 
   prevPhoto() {
-    if (this.currentIndex > 0) { this.currentIndex--; this.renderViewer(); }
+    if (this.currentIndex > 0) { this.currentIndex--; this._tagEdit = false; this.renderViewer(); }
   },
   nextPhoto() {
-    if (this.currentIndex < this.photos.length - 1) { this.currentIndex++; this.renderViewer(); }
+    if (this.currentIndex < this._shown.length - 1) { this.currentIndex++; this._tagEdit = false; this.renderViewer(); }
   },
 
   closeViewer() {
     document.removeEventListener('keydown', this._keyHandler);
     const v = document.getElementById('photoViewer');
     if (v) v.style.display = 'none';
+    this._tagEdit = false;
+    if (this._dirty) { this._dirty = false; this.paint(); }
   },
 
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1536,7 +1732,7 @@ const Album = {
   },
 
   async sharePhoto(url, caption) {
-    if (url === undefined) { const ph = this.photos && this.photos[this.currentIndex]; url = ph ? ph.url : ''; caption = ph ? (ph.caption || '') : ''; }
+    if (url === undefined) { const ph = this._shown && this._shown[this.currentIndex]; url = ph ? ph.url : ''; caption = ph ? (ph.caption || '') : ''; }
     const petName = Profile.data?.name || 'mi mascota';
     // Web Share API (móvil nativo)
     if (navigator.share) {
